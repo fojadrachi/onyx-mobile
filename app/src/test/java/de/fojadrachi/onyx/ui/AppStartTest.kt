@@ -2,11 +2,14 @@ package de.fojadrachi.onyx.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import de.fojadrachi.onyx.MainActivity
 import android.app.Application
 import android.content.ComponentName
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ApplicationProvider
 import de.fojadrachi.onyx.player.PlaybackService
 import org.junit.Rule
@@ -38,5 +41,23 @@ class AppStartTest {
         rule.onNodeWithText("Downloads").performClick()
         rule.onNodeWithText("Noch nichts heruntergeladen", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Suche").performClick()
+    }
+
+    @Test
+    fun syncNeedsPlaytubeAccount() {
+        rule.onNodeWithContentDescription("Sync").performClick()
+        rule.onNodeWithText("Für den Sync brauchst du ein Playtube-Konto", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Sync starten").assertDoesNotExist()
+        rule.onNodeWithText("Mit Playtube-Konto anmelden").performClick()
+        rule.onNodeWithText("Benutzername oder E-Mail").assertIsDisplayed()
+        rule.onNodeWithText("Noch kein Konto? Konto erstellen").performClick()
+        rule.onNodeWithText("Passwort wiederholen").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun inviteLinkWithoutAccountAsksForLogin() {
+        rule.runOnUiThread { ViewModelProvider(rule.activity)[MainViewModel::class.java].joinSync("ABC234") }
+        rule.onNodeWithText("um dem Sync beizutreten", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Benutzername oder E-Mail").assertIsDisplayed()
     }
 }

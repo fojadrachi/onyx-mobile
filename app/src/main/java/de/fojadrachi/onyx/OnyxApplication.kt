@@ -8,6 +8,9 @@ import androidx.work.Configuration
 import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.disk.DiskCache
+import de.fojadrachi.onyx.account.Account
+import de.fojadrachi.onyx.account.AccountApi
+import de.fojadrachi.onyx.account.PrefsAccountStorage
 import de.fojadrachi.onyx.auth.AuthStore
 import de.fojadrachi.onyx.download.Downloads
 import de.fojadrachi.onyx.innertube.InnerTube
@@ -23,11 +26,6 @@ import java.util.concurrent.TimeUnit
 /** Einstellungen der App. */
 class Settings(context: Context) {
     private val prefs = context.getSharedPreferences("onyx_settings", Context.MODE_PRIVATE)
-
-    /** Name im Sync (ohne Playtube-Konto). */
-    var syncName: String
-        get() = prefs.getString("sync_name", null)?.ifBlank { null } ?: Build.MODEL ?: "Android"
-        set(v) = prefs.edit { putString("sync_name", v.trim()) }
 
     /** Endet die Warteschlange, kommen passende Songs nach. */
     var autoplay: Boolean
@@ -53,6 +51,7 @@ class OnyxApplication : Application(), ImageLoaderFactory, Configuration.Provide
     lateinit var downloads: Downloads
     lateinit var player: PlayerConnection
     lateinit var sync: SyncManager
+    lateinit var account: Account
 
     override fun onCreate() {
         super.onCreate()
@@ -67,8 +66,16 @@ class OnyxApplication : Application(), ImageLoaderFactory, Configuration.Provide
         streams = StreamCache(innerTube)
         downloads = Downloads(this)
         player = PlayerConnection(this, downloads.store)
-        sync = SyncManager(this, scope, SyncClient(http), player, { settings.syncName }, events)
+        account = Account(AccountApi(http), PrefsAccountStorage(this), scope)
+        // Sync nur mit Playtube-Konto; der Name im Sync ist der Kontoname
+        sync = SyncManager(this, scope, SyncClient(http), player, { account.user.value?.name ?: "Android" }, events) { account.token }
+        account.onSignedOut = { message ->
+            if (sync.active) sync.leave()
+            message?.let { events.tryEmit(it) }
+        }
+        account.onRenamed = { sync.rename(it) }
         sync.restore()
+        account.verify()
     }
 
     /** WorkManager startet bei Bedarf mit dieser Konfiguration (nicht über den Startup-Provider). */

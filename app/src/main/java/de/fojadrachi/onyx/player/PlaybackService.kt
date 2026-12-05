@@ -20,6 +20,7 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import de.fojadrachi.onyx.MainActivity
 import de.fojadrachi.onyx.OnyxApplication
+import de.fojadrachi.onyx.innertube.InnerTube
 import de.fojadrachi.onyx.innertube.InnerTubeException
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
@@ -85,10 +86,12 @@ class PlaybackService : MediaSessionService() {
             val tries = retries[id] ?: 0
             val http = (error.cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode
             Log.w(TAG, "Fehler bei $id (HTTP $http): ${error.message}")
-            // Abgelaufene oder gesperrte Adresse: neu holen und an derselben Stelle weiterspielen (wie Onyx Desktop)
-            if (tries < 2 && (http == 403 || http == 410 || error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED)) {
+            // Abgelaufene oder abgelehnte Adresse: neu holen (bei 403 über den nächsten Player-Client) und an
+            // derselben Stelle weiterspielen (wie Onyx Desktop)
+            val rejected = http == 403 || http == 410
+            if (tries < InnerTube.PLAYER_CLIENTS.size && (rejected || error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED)) {
                 retries[id] = tries + 1
-                app.streams.invalidate(id)
+                app.streams.invalidate(id, rejectedByServer = http == 403)
                 val pos = player.currentPosition
                 player.prepare()
                 player.seekTo(pos)

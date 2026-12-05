@@ -22,6 +22,7 @@ object Onyx {
     val gold = Color(0xFFE8B84A)
     val goldHover = Color(0xFFF5CF6E)
     val onAccent = Color(0xFF0B0B0E)
+    val error = Color(0xFFF87171)
 }
 
 /** Akzentfarbe (Violett oder Gold). */

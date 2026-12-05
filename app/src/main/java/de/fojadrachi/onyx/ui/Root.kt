@@ -123,6 +123,7 @@ fun OnyxRoot(vm: MainViewModel, onLogin: () -> Unit, onShare: (String) -> Unit) 
         }
         if (vm.syncOpen) SyncSheet(vm, onShare)
         if (vm.settingsOpen) SettingsSheet(vm, onLogin)
+        if (vm.accountOpen) AccountSheet(vm)
     }
 }
 
@@ -137,8 +138,25 @@ fun SyncSheet(vm: MainViewModel, onShare: (String) -> Unit) {
             Text("Gemeinsam hören mit Onyx, Playtube PC, Android und Web.", color = Onyx.textDim, fontSize = 14.sp)
             Spacer(Modifier.height(16.dp))
             val ui = syncUi
-            if (ui == null) {
+            val user by vm.app.account.user.collectAsState()
+            if (ui == null && user == null) {
+                // Sync nur mit Playtube-Konto
+                Text(
+                    "Für den Sync brauchst du ein Playtube-Konto – dasselbe wie in Playtube PC und Onyx. " +
+                        "Im Sync sehen die anderen dann deinen Kontonamen.",
+                    color = Onyx.text, fontSize = 15.sp,
+                )
+                Spacer(Modifier.height(16.dp))
+                Button(
+                    onClick = { vm.openAccount(AccountMode.LOGIN, afterSync = true) }, modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Onyx.onAccent),
+                ) { Text("Mit Playtube-Konto anmelden") }
+                OutlinedButton(onClick = { vm.openAccount(AccountMode.REGISTER, afterSync = true) }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Konto erstellen")
+                }
+            } else if (ui == null) {
                 var code by rememberSaveable { mutableStateOf("") }
+                Text("Du bist als ${user?.name} dabei.", color = Onyx.textDim, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
                 Button(
                     onClick = vm::startSync, enabled = !busy, modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Onyx.onAccent),
@@ -208,7 +226,7 @@ fun SettingsSheet(vm: MainViewModel, onLogin: () -> Unit) {
             Text("Einstellungen", color = Onyx.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
 
             Column(Modifier.fillMaxWidth().padding(0.dp)) {
-                Text("Konto", color = Onyx.textDim, fontSize = 13.sp)
+                Text("YouTube Music", color = Onyx.textDim, fontSize = 13.sp)
                 if (vm.loggedIn) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Bei YouTube Music angemeldet", color = Onyx.text, modifier = Modifier.weight(1f))
@@ -222,15 +240,15 @@ fun SettingsSheet(vm: MainViewModel, onLogin: () -> Unit) {
                 }
             }
 
-            var name by rememberSaveable { mutableStateOf(vm.app.settings.syncName) }
-            OutlinedTextField(
-                value = name, onValueChange = { name = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                label = { Text("Dein Name im Sync") },
-                trailingIcon = {
-                    if (name.trim() != vm.app.settings.syncName && name.isNotBlank()) TextButton(onClick = { vm.setSyncName(name) }) { Text("Speichern", color = accent) }
-                },
-                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = accent, unfocusedBorderColor = Onyx.line, focusedLabelColor = accent),
-            )
+            val user by vm.app.account.user.collectAsState()
+            Column(Modifier.fillMaxWidth()) {
+                Text("Playtube-Konto (für den Sync)", color = Onyx.textDim, fontSize = 13.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(user?.let { "Angemeldet als ${it.name}" } ?: "Nicht angemeldet", color = Onyx.text, modifier = Modifier.weight(1f))
+                    if (user != null) TextButton(onClick = { vm.accountLogout() }) { Text("Abmelden", color = accent) }
+                    else TextButton(onClick = { vm.openAccount(AccountMode.LOGIN, afterSync = false) }) { Text("Anmelden", color = accent) }
+                }
+            }
 
             var autoplay by remember { mutableStateOf(vm.app.settings.autoplay) }
             Row(verticalAlignment = Alignment.CenterVertically) {

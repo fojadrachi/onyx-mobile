@@ -6,6 +6,7 @@ import androidx.work.Data
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import de.fojadrachi.onyx.OnyxApplication
+import de.fojadrachi.onyx.innertube.AudioStream
 import de.fojadrachi.onyx.innertube.Song
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -24,10 +25,21 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val store = app.downloads.store
         if (store.has(song.id)) return Result.success()
         return try {
-            val stream = app.innerTube.stream(song.id)
-            val target = File(store.dir, "${song.id}.${stream.extension}")
             val part = File(store.dir, "${song.id}.part")
-            val size = withContext(Dispatchers.IO) { fetch(app, stream.url, stream.userAgent, stream.contentLength, part) }
+            // Lehnt googlevideo die Adresse ab (403), den nächsten Player-Client nehmen
+            var skip = emptySet<String>()
+            var got: Pair<AudioStream, Long>? = null
+            while (got == null) {
+                val stream = app.innerTube.stream(song.id, skip)
+                try {
+                    got = stream to withContext(Dispatchers.IO) { fetch(app, stream.url, stream.userAgent, stream.contentLength, part) }
+                } catch (e: Rejected) {
+                    if (stream.client.isEmpty() || stream.client in skip) throw e
+                    skip = skip + stream.client
+                }
+            }
+            val (stream, size) = got
+            val target = File(store.dir, "${song.id}.${stream.extension}")
             if (!part.renameTo(target)) error("Datei konnte nicht gespeichert werden")
             withContext(Dispatchers.IO) { fetchCover(app, song) }
             val withDuration = if (song.duration > 0) song else song.copy(duration = stream.durationSec)
@@ -52,6 +64,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
                 val end = done + CHUNK - 1
                 val req = Request.Builder().url(url).header("User-Agent", ua).header("Range", "bytes=$done-$end").build()
                 app.http.newCall(req).execute().use { res ->
+                    if (res.code == 403 || res.code == 410) throw Rejected(res.code)
                     if (res.code != 206 && res.code != 200) error("Download fehlgeschlagen (HTTP ${res.code})")
                     if (total < 0) {
                         total = res.header("Content-Range")?.substringAfter("/")?.toLongOrNull()
@@ -110,3 +123,6 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         }
     }
 }
+
+/** googlevideo lehnt die Adresse ab. */
+private class Rejected(code: Int) : Exception("Download vom Audio-Server abgelehnt (HTTP $code)")

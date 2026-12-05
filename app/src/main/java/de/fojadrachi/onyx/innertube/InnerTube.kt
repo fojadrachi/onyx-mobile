@@ -15,8 +15,9 @@ import java.security.MessageDigest
 /**
  * Zugriff auf YouTube Music über InnerTube, wie Onyx Desktop (rustypipe):
  * Daten mit dem Web-Client von YouTube Music (WEB_REMIX), angemeldet über die Cookies aus dem
- * Login-Fenster (Authorization: SAPISIDHASH). Audio-Adressen kommen über die Mobil-Clients,
- * die direkte Adressen ohne Signatur-Entschlüsselung liefern.
+ * Login-Fenster (Authorization: SAPISIDHASH). Audio-Adressen kommen über Player-Clients, die direkte
+ * Adressen ohne Signatur-Entschlüsselung und ohne PO-Token liefern (Stand wie yt-dlp 2026.11: VISIONOS).
+ * Jede Adresse wird vor der Nutzung kurz angetestet; antwortet googlevideo mit 403, kommt der nächste Client.
  */
 class InnerTube(
     private val http: OkHttpClient,
@@ -25,6 +26,8 @@ class InnerTube(
     private val musicBase: String = "https://music.youtube.com/youtubei/v1/",
     private val playerBase: String = "https://youtubei.googleapis.com/youtubei/v1/",
     private val clock: () -> Long = { System.currentTimeMillis() / 1000 },
+    /** Prüft, ob googlevideo die Adresse wirklich ausliefert (false bei 403/410). null = Standardprüfung. */
+    private val probe: (suspend (AudioStream) -> Boolean)? = null,
 ) {
     @Volatile
     var visitorData: String? = null
@@ -134,33 +137,70 @@ class InnerTube(
     // ------------------------------------------------------------------ Audio
 
     /** Audio-Adresse holen; probiert mehrere Clients, bis einer eine spielbare Adresse liefert. */
-    suspend fun stream(videoId: String): AudioStream {
+    /**
+     * Audio-Adresse eines Songs. Probiert die Player-Clients der Reihe nach; [skip] sind Clients, deren
+     * Adressen für diesen Song schon mit 403 abgelehnt wurden.
+     */
+    suspend fun stream(videoId: String, skip: Set<String> = emptySet()): AudioStream {
         var lastReason: String? = null
         for (client in PLAYER_CLIENTS) {
+            if (client.name in skip) continue
             val ctx = JSONObject(client.context.toString()).put("hl", "de").put("gl", "DE")
             visitorData?.let { ctx.put("visitorData", it) }
             val body = JSONObject()
                 .put("context", JSONObject().put("client", ctx))
                 .put("videoId", videoId)
+                .put("playbackContext", JSONObject().put("contentPlaybackContext", JSONObject().put("html5Preference", "HTML5_PREF_WANTS")))
                 .put("contentCheckOk", true)
                 .put("racyCheckOk", true)
-            val headers = mutableMapOf("User-Agent" to client.userAgent, "X-Youtube-Client-Name" to client.id, "X-Youtube-Client-Version" to ctx.optString("clientVersion"))
+            val headers = mutableMapOf(
+                "User-Agent" to client.userAgent,
+                "X-Youtube-Client-Name" to client.id,
+                "X-Youtube-Client-Version" to ctx.optString("clientVersion"),
+            )
+            headers.putAll(client.headers)
             visitorData?.let { headers["X-Goog-Visitor-Id"] = it }
             val json = runCatching { post(playerBase, "player", body, headers) }.getOrElse {
                 lastReason = it.message
                 null
             } ?: continue
-            when (val r = StreamPicker.pick(json, client.userAgent)) {
-                is StreamPicker.Result.Ok -> return r.stream
+            when (val r = StreamPicker.pick(json, client.userAgent, client.name)) {
+                is StreamPicker.Result.Ok -> {
+                    if ((probe ?: ::defaultProbe)(r.stream)) return r.stream
+                    lastReason = "Audio-Server lehnt ab (${client.name})"
+                }
                 is StreamPicker.Result.Unplayable -> lastReason = r.reason
             }
         }
         throw InnerTubeException(lastReason ?: "Song nicht abspielbar", "unplayable")
     }
 
+    /**
+     * Kurzer Test bei googlevideo: ein kleines Stück aus der Mitte der Datei (manche Adressen liefern
+     * ohne PO-Token nur den Anfang). Bei Netzfehlern gilt die Adresse als gut; der Player meldet das selbst.
+     */
+    private suspend fun defaultProbe(s: AudioStream): Boolean = withContext(Dispatchers.IO) {
+        val from = if (s.contentLength > 2_000_000) s.contentLength / 2 else 0L
+        val req = Request.Builder().url(s.url)
+            .header("User-Agent", s.userAgent)
+            .header("Range", "bytes=$from-${from + 1023}")
+            .build()
+        try {
+            http.newCall(req).execute().use { it.code != 403 && it.code != 410 }
+        } catch (e: java.io.IOException) {
+            true
+        }
+    }
+
     private fun continuationQuery(token: String) = mapOf("ctoken" to token, "continuation" to token, "type" to "next")
 
-    data class PlayerClient(val id: String, val context: JSONObject, val userAgent: String)
+    data class PlayerClient(
+        val name: String,
+        val id: String,
+        val context: JSONObject,
+        val userAgent: String,
+        val headers: Map<String, String> = emptyMap(),
+    )
 
     companion object {
         private val JSON = "application/json".toMediaType()
@@ -170,24 +210,39 @@ class InnerTube(
         /** Suchfilter „Songs“ von YouTube Music. */
         const val SONGS_FILTER = "EgWKAQIIAWoMEA4QChADEAQQCRAF"
 
+        /** Safari-Kennung des VISIONOS-Clients (wie yt-dlp). */
+        const val VISIONOS_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15"
+
+        /**
+         * Reihenfolge wie yt-dlp 2026.11 ohne JavaScript: VISIONOS braucht kein PO-Token. Die anderen verlangen
+         * es inzwischen meist (googlevideo antwortet dann mit 403) und bleiben nur als Rückfall, falls sich das ändert.
+         */
         val PLAYER_CLIENTS = listOf(
             PlayerClient(
-                "28",
+                "VISIONOS", "101",
+                JSONObject().put("clientName", "VISIONOS").put("clientVersion", "1.02").put("deviceMake", "Apple")
+                    .put("deviceModel", "RealityDevice17,1").put("userAgent", VISIONOS_UA)
+                    .put("osName", "visionOS").put("osVersion", "26.5.23O471"),
+                VISIONOS_UA,
+                mapOf("Origin" to "https://www.youtube.com"),
+            ),
+            PlayerClient(
+                "ANDROID_VR", "28",
                 JSONObject().put("clientName", "ANDROID_VR").put("clientVersion", "1.65.10").put("deviceMake", "Oculus")
                     .put("deviceModel", "Quest 3").put("androidSdkVersion", 32).put("osName", "Android").put("osVersion", "12L"),
                 "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
             ),
             PlayerClient(
-                "5",
-                JSONObject().put("clientName", "IOS").put("clientVersion", "20.10.4").put("deviceMake", "Apple")
+                "IOS", "5",
+                JSONObject().put("clientName", "IOS").put("clientVersion", "21.26.4").put("deviceMake", "Apple")
                     .put("deviceModel", "iPhone16,2").put("osName", "iPhone").put("osVersion", "18.3.2.22D82"),
-                "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
+                "com.google.ios.youtube/21.26.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
             ),
             PlayerClient(
-                "3",
-                JSONObject().put("clientName", "ANDROID").put("clientVersion", "20.10.38").put("androidSdkVersion", 30)
+                "ANDROID", "3",
+                JSONObject().put("clientName", "ANDROID").put("clientVersion", "21.26.364").put("androidSdkVersion", 30)
                     .put("osName", "Android").put("osVersion", "11"),
-                "com.google.android.youtube/20.10.38 (Linux; U; Android 11) gzip",
+                "com.google.android.youtube/21.26.364 (Linux; U; Android 11) gzip",
             ),
         )
 
@@ -219,7 +274,7 @@ object StreamPicker {
         data class Unplayable(val reason: String) : Result
     }
 
-    fun pick(json: JSONObject, userAgent: String): Result {
+    fun pick(json: JSONObject, userAgent: String, client: String = ""): Result {
         val status = json.optJSONObject("playabilityStatus")
         val state = status?.optString("status").orEmpty()
         if (state != "OK") {
@@ -246,6 +301,7 @@ object StreamPicker {
                 expiresAt = expire,
                 userAgent = userAgent,
                 durationSec = duration,
+                client = client,
             )
         )
     }

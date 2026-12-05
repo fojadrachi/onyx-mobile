@@ -37,9 +37,13 @@ class SyncClient(private val http: OkHttpClient, private val server: String = Sy
 
     data class Created(val code: String, val token: String)
 
-    suspend fun create(name: String): Created = withContext(Dispatchers.IO) {
+    /** Neuen Sync anlegen; [accountToken] weist das Playtube-Konto nach (Authorization: Bearer). */
+    suspend fun create(name: String, accountToken: String? = null): Created = withContext(Dispatchers.IO) {
         val body = JSONObject().put("name", name).put("client", CLIENT).toString().toRequestBody(JSON)
-        http.newCall(Request.Builder().url("$server/api/jam").post(body).build()).execute().use { res ->
+        val req = Request.Builder().url("$server/api/jam").post(body)
+            .apply { accountToken?.let { header("Authorization", "Bearer $it") } }
+            .build()
+        http.newCall(req).execute().use { res ->
             if (!res.isSuccessful) error("HTTP ${res.code}")
             val o = JSONObject(res.body?.string().orEmpty())
             Created(o.getString("code"), o.getString("token"))

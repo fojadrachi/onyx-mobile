@@ -8,14 +8,14 @@ nur Musik und kann Songs herunterladen. Wie Playtube Mobile kann sie mit anderen
 
 **[Playtube Onyx für Android (APK) herunterladen](https://github.com/fojadrachi/onyx-mobile/raw/main/download/playtube-onyx-android.apk)**
 
-Version 2.0.0, Android 8 oder neuer. So installierst du sie:
+Version 2.1.0, Android 8 oder neuer. So installierst du sie:
 1. Die APK auf dem Handy öffnen.
 2. „Aus dieser Quelle installieren“ erlauben.
 3. Installieren.
 
-Die Version lässt sich über die vorige (1.0.0) installieren.
+Die Version lässt sich über die vorigen installieren.
 
-SHA-256: `daa360537dee355c037ae365ef1088eb791c2cc8d90d0387f843a8309b1b9d6c`
+SHA-256: `e0ba6170d03737ef09f9e167535510fe63f1b21bcce62ee4de0b77f4b1f9fbd3`
 
 ## Funktionen
 
@@ -36,6 +36,13 @@ SHA-256: `daa360537dee355c037ae365ef1088eb791c2cc8d90d0387f843a8309b1b9d6c`
   - Das Laden läuft im Hintergrund weiter und setzt nach Netzabbrüchen wieder ein.
   - Heruntergeladene Songs spielen offline. Der Player nimmt automatisch die Datei statt des Streams.
 - **Sync** (wie Playtube Mobile und Onyx Desktop) über `sync.fojadrachi.de`:
+  - **Nur mit Playtube-Konto.** Dasselbe Konto wie in Playtube PC und Onyx Desktop.
+    In der App kannst du dich anmelden, ein Konto erstellen oder das Passwort zurücksetzen.
+    Im Sync erscheint dein Kontoname.
+  - Ohne Konto öffnet „Sync“ (und jeder Einladungslink) zuerst die Anmeldung.
+    Danach geht es weiter, ein Einladungslink tritt also direkt bei.
+  - Die gespeicherte Anmeldung (Token verschlüsselt im Android-Keystore) wird beim Start geprüft.
+    Ist sie abgelaufen oder wurde das Passwort geändert, meldet die App dich ab und verlässt einen laufenden Sync.
   - Einen Sync starten, per Code oder Link beitreten und den Einladungslink teilen.
   - Ein Einladungslink lässt sich auch ins Suchfeld einfügen, oder man öffnet ihn direkt.
   - Gemeinsame Warteschlange; Host-Rechte („Alle dürfen steuern“).
@@ -53,8 +60,15 @@ Client ausgeben, und das verstößt gegen Discords Regeln.
 
 Die App spricht wie Onyx Desktop mit der internen API von YouTube Music:
 - Startseite, Suche, Seiten und Radio laufen über InnerTube `WEB_REMIX`.
-- Die Audio-Streams holt sie über die Player-Clients `ANDROID_VR`, `IOS` und `ANDROID`, in dieser Reihenfolge,
-  bis einer spielbar ist.
+- Die Audio-Streams holt sie zuerst über den Player-Client `VISIONOS`, so wie es yt-dlp 2026.11 ohne JavaScript tut.
+  Dieser Client braucht kein PO-Token. `ANDROID_VR`, `IOS` und `ANDROID` verlangen das inzwischen,
+  googlevideo antwortet dort mit 403. Sie bleiben nur als Rückfall.
+- Jede Adresse wird vor dem Abspielen kurz angetestet, mit einem kleinen Stück aus der Mitte der Datei.
+  Lehnt googlevideo sie ab, nimmt die App den nächsten Client.
+  Kommt beim Abspielen oder Herunterladen ein 403, wird dieser Client für den Song gesperrt
+  und die Wiedergabe an derselben Stelle über den nächsten fortgesetzt.
+- Das Playtube-Konto läuft über die Konto-API des Sync-Servers, wie in `src/social.rs`:
+  `/api/account/login`, `register`, `reset-request` und `logout`, die Prüfung über `/api/social/ws`.
 
 Ändert YouTube etwas, betrifft das Onyx Desktop und die App gleichermaßen.
 
@@ -75,9 +89,10 @@ Tests und Lint:
 
 Die Tests prüfen:
 - die Auswertung an echten, gekürzten Antworten von YouTube Music (`app/src/test/resources/innertube`);
-- die Anfragen gegen einen lokalen Server (Client-Fallback, Login-Header, Stream-Cache);
+- die Anfragen gegen einen lokalen Server: Client-Reihenfolge, Wechsel bei 403, Login-Header, Stream-Cache;
+- das Playtube-Konto gegen einen lokalen Server: Anmelden, Fehlermeldungen, Abmelden, Prüfung über den WebSocket;
 - die Sync-Regeln;
-- einen Start der Oberfläche in Robolectric.
+- einen Start der Oberfläche in Robolectric, auch dass der Sync ohne Konto zur Anmeldung führt.
 
 ## Aufbau
 
@@ -85,7 +100,8 @@ Die Tests prüfen:
 app/src/main/java/de/fojadrachi/onyx/
   OnyxApplication.kt     Einstellungen und gemeinsame Dienste
   MainActivity.kt        Einstieg, Einladungslinks, Login-Start
-  auth/                  Google-Login im WebView, verschlüsselte Cookies
+  account/               Playtube-Konto: Anmelden, Registrieren, Prüfen (für den Sync)
+  auth/                  Google-Login im WebView, Verschlüsselung (Vault)
   innertube/             YouTube-Music-API, Auswertung (nur Musik), Stream-Auswahl
   player/                PlaybackService (Media3), PlayerConnection, Stream-Cache
   download/              Download-Worker (WorkManager), Ablage der Dateien

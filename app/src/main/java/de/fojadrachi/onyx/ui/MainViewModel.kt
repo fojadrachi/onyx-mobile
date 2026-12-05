@@ -7,6 +7,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import de.fojadrachi.onyx.OnyxApplication
+import de.fojadrachi.onyx.account.AccountApi
+import de.fojadrachi.onyx.account.AccountException
 import de.fojadrachi.onyx.innertube.Album
 import de.fojadrachi.onyx.innertube.Artist
 import de.fojadrachi.onyx.innertube.MusicItem
@@ -28,6 +30,8 @@ sealed interface Load<out T> {
 }
 
 enum class Tab { HOME, SEARCH, LIBRARY, DOWNLOADS }
+
+enum class AccountMode { LOGIN, REGISTER, RESET }
 
 sealed interface Route {
     data class Collection(val id: String, val title: String) : Route
@@ -52,6 +56,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     var playerOpen by mutableStateOf(false)
     var syncOpen by mutableStateOf(false)
     var settingsOpen by mutableStateOf(false)
+
+    // Playtube-Konto (für den Sync nötig)
+    var accountOpen by mutableStateOf(false)
+    var accountMode by mutableStateOf(AccountMode.LOGIN)
+    var accountBusy by mutableStateOf(false)
+        private set
+    var accountError by mutableStateOf<String?>(null)
+        private set
+    var accountInfo by mutableStateOf<String?>(null)
+        private set
+    /** Nach der Anmeldung: diesem Sync beitreten bzw. den Sync-Bereich wieder öffnen */
+    private var pendingJoin: String? = null
+    private var reopenSync = false
     var gold by mutableStateOf(app.settings.gold)
         private set
 
@@ -246,15 +263,88 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     // ------------------------------------------------------------------ Sync und Einstellungen
 
-    fun startSync() = sync.start()
+    fun startSync() {
+        if (!app.account.signedIn) return askAccount(null)
+        sync.start()
+    }
+
     fun joinSync(code: String) {
+        if (!app.account.signedIn) return askAccount(code)
         syncOpen = true
         sync.join(code)
     }
 
-    fun setSyncName(name: String) {
-        app.settings.syncName = name
-        sync.rename(app.settings.syncName)
+    /** Sync ohne Konto: Anmeldung zeigen und danach weitermachen. */
+    private fun askAccount(code: String?) {
+        pendingJoin = code
+        openAccount(AccountMode.LOGIN, afterSync = true)
+        accountInfo = SyncManager.NEED_ACCOUNT + (if (code != null) ", um dem Sync beizutreten." else ".")
+    }
+
+    fun openAccount(mode: AccountMode, afterSync: Boolean = syncOpen) {
+        reopenSync = afterSync
+        syncOpen = false
+        settingsOpen = false
+        accountMode = mode
+        accountError = null
+        accountInfo = null
+        accountOpen = true
+    }
+
+    fun closeAccount() {
+        accountOpen = false
+        pendingJoin = null
+        reopenSync = false
+    }
+
+    private fun accountTask(block: suspend () -> Unit) {
+        if (accountBusy) return
+        accountBusy = true
+        accountError = null
+        viewModelScope.launch {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: AccountException) {
+                accountError = e.message
+            } catch (e: Exception) {
+                accountError = AccountApi.errorText("failed")
+            } finally {
+                accountBusy = false
+            }
+        }
+    }
+
+    fun accountLogin(login: String, password: String) = accountTask {
+        app.account.login(login, password)
+        signedIn()
+    }
+
+    fun accountRegister(name: String, email: String, password: String, password2: String) = accountTask {
+        app.account.register(name, email, password, password2)
+        signedIn()
+    }
+
+    fun accountReset(email: String) = accountTask {
+        app.account.resetRequest(email)
+        accountInfo = "Falls es ein Konto mit dieser E-Mail gibt, ist der Link unterwegs."
+    }
+
+    fun accountLogout() {
+        app.account.logout()
+        app.events.tryEmit("Vom Playtube-Konto abgemeldet")
+    }
+
+    private fun signedIn() {
+        val code = pendingJoin
+        val reopen = reopenSync
+        closeAccount()
+        app.events.tryEmit("Angemeldet als ${app.account.user.value?.name}")
+        when {
+            code != null -> joinSync(code)
+            reopen -> syncOpen = true
+        }
     }
 
     fun setAutoplay(on: Boolean) {

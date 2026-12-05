@@ -35,6 +35,8 @@ class SyncManager(
     private val player: PlayerConnection,
     private val name: () -> String,
     private val events: MutableSharedFlow<String>,
+    /** Sync gibt es nur mit Playtube-Konto: Token der Anmeldung oder null. */
+    private val accountToken: () -> String? = { null },
 ) {
     private val prefs = context.getSharedPreferences("onyx_sync", Context.MODE_PRIVATE)
     private val _ui = MutableStateFlow<SyncUi?>(null)
@@ -57,18 +59,28 @@ class SyncManager(
     val active: Boolean get() = _ui.value != null
     val canControl: Boolean get() = _ui.value?.state?.canControl ?: false
 
-    /** Nach einem Neustart als derselbe Teilnehmer wieder beitreten. */
+    /** Nach einem Neustart als derselbe Teilnehmer wieder beitreten (nur angemeldet). */
     fun restore() {
         val code = prefs.getString("code", null) ?: return
+        if (accountToken() == null) {
+            prefs.edit { clear() }
+            return
+        }
         connect(code, prefs.getString("token", null))
+    }
+
+    private fun requireAccount(): String? = accountToken() ?: run {
+        events.tryEmit(NEED_ACCOUNT)
+        null
     }
 
     fun start() {
         if (active || _busy.value) return
+        val account = requireAccount() ?: return
         _busy.value = true
         scope.launch {
             try {
-                val created = client.create(name())
+                val created = client.create(name(), account)
                 connect(created.code, created.token)
                 quietUntil = now() + 3000
                 // Was gerade läuft, kommt gleich in den Sync
@@ -94,6 +106,7 @@ class SyncManager(
             return
         }
         if (_ui.value?.code == code) return
+        requireAccount() ?: return
         _busy.value = true
         scope.launch {
             try {
@@ -270,6 +283,8 @@ class SyncManager(
     private fun now() = System.currentTimeMillis()
 
     companion object {
+        const val NEED_ACCOUNT = "Für den Sync brauchst du ein Playtube-Konto"
+
         fun song(i: Item) = Song(i.videoId, i.title, i.artist, i.thumb.ifEmpty { null }, (i.dur ?: 0.0).toInt())
 
         fun endedText(reason: String) = when (reason) {

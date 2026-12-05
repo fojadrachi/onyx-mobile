@@ -22,11 +22,16 @@ class InnerTubeTest {
     private fun fixture(name: String) = javaClass.getResource("/innertube/$name.json")!!.readText()
     private fun json(body: String) = MockResponse().setHeader("Content-Type", "application/json").setBody(body)
 
+    /** Welche Clients googlevideo ablehnt (Test des Audio-Servers). */
+    private val refused = mutableSetOf<String>()
+    private val probed = mutableListOf<String>()
+
     private fun tube(clock: Long = 1_700_000_000L) = InnerTube(
         OkHttpClient(), { cookie },
         musicBase = server.url("/music/").toString(),
         playerBase = server.url("/player/").toString(),
         clock = { clock },
+        probe = { s -> probed += s.client; s.client !in refused },
     )
 
     @Before fun start() { server = MockWebServer().also { it.start() } }
@@ -45,6 +50,54 @@ class InnerTubeTest {
         assertEquals(InnerTube.PLAYER_CLIENTS[1].id, second.getHeader("X-Youtube-Client-Name"))
         assertEquals(InnerTube.PLAYER_CLIENTS[1].userAgent, s.userAgent)
         assertEquals("dQw4w9WgXcQ", JSONObject(second.body.readUtf8()).getString("videoId"))
+        assertEquals(InnerTube.PLAYER_CLIENTS[1].name, s.client)
+    }
+
+    @Test
+    fun visionOsComesFirstWithoutPoToken() = runTest {
+        server.enqueue(json(fixture("player_ok")))
+        val s = tube().stream("dQw4w9WgXcQ")
+        assertEquals("VISIONOS", s.client)
+        val r = server.takeRequest()
+        assertEquals("101", r.getHeader("X-Youtube-Client-Name"))
+        assertEquals("https://www.youtube.com", r.getHeader("Origin"))
+        assertEquals(InnerTube.VISIONOS_UA, s.userAgent)
+        val body = JSONObject(r.body.readUtf8())
+        assertEquals("VISIONOS", body.getJSONObject("context").getJSONObject("client").getString("clientName"))
+        assertEquals("HTML5_PREF_WANTS", body.getJSONObject("playbackContext").getJSONObject("contentPlaybackContext").getString("html5Preference"))
+    }
+
+    @Test
+    fun rejectedAddressTriesNextClient() = runTest {
+        // googlevideo lehnt VISIONOS und ANDROID_VR ab (403), IOS geht
+        refused += setOf("VISIONOS", "ANDROID_VR")
+        repeat(3) { server.enqueue(json(fixture("player_ok"))) }
+        val s = tube().stream("dQw4w9WgXcQ")
+        assertEquals("IOS", s.client)
+        assertEquals(listOf("VISIONOS", "ANDROID_VR", "IOS"), probed)
+        assertEquals(3, server.requestCount)
+    }
+
+    @Test
+    fun skippedClientsAreNotAsked() = runTest {
+        server.enqueue(json(fixture("player_ok")))
+        val s = tube().stream("dQw4w9WgXcQ", skip = setOf("VISIONOS"))
+        assertEquals("ANDROID_VR", s.client)
+        assertEquals("28", server.takeRequest().getHeader("X-Youtube-Client-Name"))
+    }
+
+    @Test
+    fun streamCacheSkipsRejectedClient() = runTest {
+        repeat(2) { server.enqueue(json(fixture("player_ok"))) }
+        val cache = StreamCache(tube(), now = { 1_764_000_000L })
+        assertEquals("VISIONOS", cache.get("dQw4w9WgXcQ").client)
+        // Beim Abspielen 403: nächster Client
+        cache.invalidate("dQw4w9WgXcQ", rejectedByServer = true)
+        assertEquals("ANDROID_VR", cache.get("dQw4w9WgXcQ").client)
+        // Nur abgelaufen: derselbe Client darf wieder
+        repeat(1) { server.enqueue(json(fixture("player_ok"))) }
+        cache.invalidate("dQw4w9WgXcQ")
+        assertEquals("ANDROID_VR", cache.get("dQw4w9WgXcQ").client)
     }
 
     @Test

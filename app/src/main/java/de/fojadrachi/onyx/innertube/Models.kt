@@ -77,6 +77,8 @@ data class AudioStream(
     /** User-Agent des Clients, mit dem die Adresse geholt wurde; googlevideo prüft ihn teils. */
     val userAgent: String,
     val durationSec: Int,
+    /** Player-Client, der die Adresse geliefert hat (z. B. „VISIONOS“). */
+    val client: String = "",
 ) {
     val extension: String get() = if (mimeType.contains("webm")) "webm" else "m4a"
 }
