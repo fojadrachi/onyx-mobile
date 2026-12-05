@@ -4,6 +4,13 @@ Android-App (Kotlin, Jetpack Compose) im Onyx-Look. Sie meldet dich mit Google a
 **YouTube Data API v3** deine Playlists. Dazu gehören auch die Playlists, die du in YouTube Music angelegt hast,
 weil YouTube Music dieselben Playlists des Google-Kontos nutzt.
 
+## Download
+
+**[Playtube Onyx für Android (APK) herunterladen](https://github.com/fojadrachi/onyx-mobile/raw/main/download/playtube-onyx-android.apk)**
+
+Test-Build (Debug). Auf dem Handy öffnen, „Aus dieser Quelle installieren“ erlauben, installieren.
+SHA-1 dieses Builds für den Android-OAuth-Client: `BB:90:E6:75:57:A7:7D:42:C1:54:3D:42:14:B1:14:E8:3E:F0:85:BB`
+
 ## Funktionen
 
 - Google-Login über die Authorization API von Google Play Services (Scope `youtube.readonly`).
