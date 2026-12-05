@@ -67,6 +67,11 @@ class AccountApi(private val http: OkHttpClient, private val server: String = Sy
         call("POST", "/api/account/reset-request", null, JSONObject().put("email", email.trim()))
     }
 
+    /** Konto endgültig löschen (mit Passwort zur Bestätigung), wie in Playtube PC. */
+    suspend fun deleteAccount(token: String, password: String) {
+        call("DELETE", "/api/account", token, JSONObject().put("password", password))
+    }
+
     suspend fun logout(token: String) {
         call("POST", "/api/account/logout", token, null)
     }

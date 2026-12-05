@@ -27,7 +27,7 @@ sealed interface SyncEvent {
     data class Welcome(val token: String) : SyncEvent
     data class State(val state: SyncState) : SyncEvent
     data class Pong(val c: Double, val s: Double, val r: Double) : SyncEvent
-    /** Sync vorbei: "host_ended", "host_left", "expired", "kicked", "left", "not_found", "full" */
+    /** Sync vorbei: "host_ended", "host_left", "expired", "kicked", "left", "not_found", "full", "account_required" */
     data class Ended(val reason: String) : SyncEvent
     data class Error(val error: String) : SyncEvent
 }
@@ -44,6 +44,7 @@ class SyncClient(private val http: OkHttpClient, private val server: String = Sy
             .apply { accountToken?.let { header("Authorization", "Bearer $it") } }
             .build()
         http.newCall(req).execute().use { res ->
+            if (res.code == 401) error(ACCOUNT_REQUIRED)
             if (!res.isSuccessful) error("HTTP ${res.code}")
             val o = JSONObject(res.body?.string().orEmpty())
             Created(o.getString("code"), o.getString("token"))
@@ -65,6 +66,8 @@ class SyncClient(private val http: OkHttpClient, private val server: String = Sy
         private val code: String,
         @Volatile private var name: String,
         @Volatile private var token: String?,
+        /** Konto-Token fürs hello: der Server lässt nur Playtube-Konten mithören. */
+        private val account: () -> String?,
         private val onEvent: (SyncEvent) -> Unit,
     ) {
         private val outgoing = Channel<JSONObject>(Channel.UNLIMITED)
@@ -86,7 +89,8 @@ class SyncClient(private val http: OkHttpClient, private val server: String = Sy
             socket?.close(1000, null)
         }
 
-        private fun hello() = JSONObject().put("t", "hello").put("name", name).put("client", CLIENT).put("token", token ?: JSONObject.NULL)
+        private fun hello() = JSONObject().put("t", "hello").put("name", name).put("client", CLIENT)
+            .put("token", token ?: JSONObject.NULL).put("account", account() ?: JSONObject.NULL)
 
         private suspend fun run() {
             var wait = 1000L
@@ -115,7 +119,7 @@ class SyncClient(private val http: OkHttpClient, private val server: String = Sy
                             }
                             "error" -> {
                                 val e = v.optString("error", "error")
-                                if (e in setOf("not_found", "kicked", "full")) {
+                                if (e in setOf("not_found", "kicked", "full", ACCOUNT_REQUIRED)) {
                                     onEvent(SyncEvent.Ended(e))
                                     closed.trySend(true)
                                     webSocket.close(1000, null)
@@ -166,6 +170,8 @@ class SyncClient(private val http: OkHttpClient, private val server: String = Sy
 
     companion object {
         const val CLIENT = "android"
+        /** Der Server lässt nur mit gültigem Playtube-Konto in den Sync. */
+        const val ACCOUNT_REQUIRED = "account_required"
         private val JSON = "application/json".toMediaType()
     }
 }

@@ -8,16 +8,16 @@ nur Musik und kann Songs herunterladen. Wie Playtube Mobile kann sie mit anderen
 
 **[Playtube Onyx für Android (APK) herunterladen](https://github.com/fojadrachi/onyx-mobile/raw/main/download/playtube-onyx-android.apk)**
 
-Version 2.1.0, Android 8 oder neuer. So installierst du sie:
+Version 2.1.1, Android 8 oder neuer. So installierst du sie:
 1. Die APK auf dem Handy öffnen.
 2. „Aus dieser Quelle installieren“ erlauben.
 3. Installieren.
 
-Die Version lässt sich über die vorigen installieren. SHA-256: `e0ba6170d03737ef09f9e167535510fe63f1b21bcce62ee4de0b77f4b1f9fbd3`
+Die Version lässt sich über die vorigen installieren. SHA-256: `93dd6869d83fe264c7d73bef51babb70ed1baaf0ea7c2666d529cc1027bb686e`
 
 **[App Bundle für Google Play (AAB)](https://github.com/fojadrachi/onyx-mobile/raw/main/download/playtube-onyx-android.aab)**:
 das gleiche Programm, mit dem Upload-Schlüssel signiert, zum Hochladen in der Play Console.
-SHA-256: `783366e2441731b2e146171afaf29d93d3518443a3cd20b9e99645f5eb307735`
+SHA-256: `e19d36b88e76c53362f648a43bbb00d3089a19f89482f86f794f3da2e1ce633c`
 
 ## Funktionen
 
@@ -38,7 +38,10 @@ SHA-256: `783366e2441731b2e146171afaf29d93d3518443a3cd20b9e99645f5eb307735`
   - Das Laden läuft im Hintergrund weiter und setzt nach Netzabbrüchen wieder ein.
   - Heruntergeladene Songs spielen offline. Der Player nimmt automatisch die Datei statt des Streams.
 - **Sync** (wie Playtube Mobile und Onyx Desktop) über `sync.fojadrachi.de`:
-  - **Nur mit Playtube-Konto.** Dasselbe Konto wie in Playtube PC und Onyx Desktop.
+  - **Nur mit Playtube-Konto.** Dasselbe Konto wie in Playtube PC und Onyx Desktop. Auch der Server prüft das:
+    Beim Starten und beim Mithören schickt die App das Konto-Token mit. Ohne gültiges Konto lässt der Server sie nicht rein.
+  - Das Konto lässt sich in der App löschen („Konto löschen“, mit Passwort) oder im Browser unter
+    `https://sync.fojadrachi.de/konto`.
     In der App kannst du dich anmelden, ein Konto erstellen oder das Passwort zurücksetzen.
     Im Sync erscheint dein Kontoname.
   - Ohne Konto öffnet „Sync“ (und jeder Einladungslink) zuerst die Anmeldung.
@@ -104,7 +107,7 @@ Die Tests prüfen:
 - die Auswertung an echten, gekürzten Antworten von YouTube Music (`app/src/test/resources/innertube`);
 - die Anfragen gegen einen lokalen Server: Client-Reihenfolge, Wechsel bei 403, Login-Header, Stream-Cache;
 - das Playtube-Konto gegen einen lokalen Server: Anmelden, Fehlermeldungen, Abmelden, Prüfung über den WebSocket;
-- die Sync-Regeln;
+- die Sync-Regeln und die Sync-Verbindung (Konto-Token im hello, `account_required`);
 - einen Start der Oberfläche in Robolectric, auch dass der Sync ohne Konto zur Anmeldung führt.
 
 ## Aufbau

@@ -157,6 +157,7 @@ fun SyncSheet(vm: MainViewModel, onShare: (String) -> Unit) {
             } else if (ui == null) {
                 var code by rememberSaveable { mutableStateOf("") }
                 Text("Du bist als ${user?.name} dabei.", color = Onyx.textDim, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
+                AccountRow(vm)
                 Button(
                     onClick = vm::startSync, enabled = !busy, modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Onyx.onAccent),
@@ -248,6 +249,9 @@ fun SettingsSheet(vm: MainViewModel, onLogin: () -> Unit) {
                     if (user != null) TextButton(onClick = { vm.accountLogout() }) { Text("Abmelden", color = accent) }
                     else TextButton(onClick = { vm.openAccount(AccountMode.LOGIN, afterSync = false) }) { Text("Anmelden", color = accent) }
                 }
+                if (user != null) TextButton(onClick = { vm.openAccount(AccountMode.DELETE, afterSync = false) }) {
+                    Text("Konto löschen", color = Onyx.error)
+                }
             }
 
             var autoplay by remember { mutableStateOf(vm.app.settings.autoplay) }
@@ -263,5 +267,15 @@ fun SettingsSheet(vm: MainViewModel, onLogin: () -> Unit) {
             Text("Downloads: $count Songs, ${formatBytes(vm.app.downloads.store.totalBytes())}", color = Onyx.textDim, fontSize = 13.sp)
             Text("Playtube Onyx ${BuildConfig.VERSION_NAME} · nicht verbunden mit Google oder YouTube", color = Onyx.textFaint, fontSize = 12.sp)
         }
+    }
+}
+
+/** Playtube-Konto im Sync-Bereich: Abmelden und Konto löschen. */
+@Composable
+private fun AccountRow(vm: MainViewModel) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Playtube-Konto", color = Onyx.textDim, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        TextButton(onClick = { vm.accountLogout() }) { Text("Abmelden", color = accent, fontSize = 13.sp) }
+        TextButton(onClick = { vm.openAccount(AccountMode.DELETE, afterSync = true) }) { Text("Konto löschen", color = Onyx.error, fontSize = 13.sp) }
     }
 }

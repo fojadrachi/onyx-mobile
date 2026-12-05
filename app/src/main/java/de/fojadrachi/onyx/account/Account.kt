@@ -66,6 +66,13 @@ class Account(
 
     suspend fun resetRequest(email: String) = api.resetRequest(email)
 
+    /** Konto mit allen Freundschaften und Anfragen löschen; danach abgemeldet. */
+    suspend fun delete(password: String) {
+        val t = session?.token ?: throw AccountException("unauthorized")
+        api.deleteAccount(t, password)
+        forget(null)
+    }
+
     fun logout() {
         val t = session?.token
         forget(null)

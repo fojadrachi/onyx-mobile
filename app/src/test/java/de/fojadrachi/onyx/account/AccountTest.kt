@@ -122,6 +122,35 @@ class AccountTest {
         assertEquals("Bearer tok1", r.getHeader("Authorization"))
     }
 
+    @Test
+    fun deleteAccountNeedsPassword() = runTest {
+        server.enqueue(json(403, """{"ok":false,"error":"wrong_password"}"""))
+        server.enqueue(json(200, """{"ok":true}"""))
+        val storage = MemoryStorage(AccountSession("tok1", PlaytubeUser("u1", "Chris")))
+        val account = Account(api, storage, this)
+        var signedOut = false
+        account.onSignedOut = { signedOut = true }
+        // Falsches Passwort: bleibt angemeldet
+        try {
+            account.delete("falsch")
+            fail("Fehler erwartet")
+        } catch (e: AccountException) {
+            assertEquals("wrong_password", e.key)
+        }
+        assertTrue(account.signedIn)
+        assertFalse(signedOut)
+        account.delete("geheim123")
+        assertFalse(account.signedIn)
+        assertNull(storage.session)
+        assertTrue(signedOut)
+        server.takeRequest()
+        val r = server.takeRequest()
+        assertEquals("DELETE", r.method)
+        assertEquals("/api/account", r.path)
+        assertEquals("Bearer tok1", r.getHeader("Authorization"))
+        assertEquals("geheim123", JSONObject(r.body.readUtf8()).getString("password"))
+    }
+
     private fun socialServer(reply: (JSONObject) -> String?) {
         server.enqueue(MockResponse().withWebSocketUpgrade(object : WebSocketListener() {
             override fun onMessage(webSocket: WebSocket, text: String) {

@@ -92,7 +92,10 @@ class SyncManager(
                     if (!st.playing) send(JSONObject().put("t", "pause"))
                 }
             } catch (e: Exception) {
-                events.tryEmit("Sync konnte nicht gestartet werden: ${e.message}")
+                events.tryEmit(
+                    if (e.message == SyncClient.ACCOUNT_REQUIRED) endedText(SyncClient.ACCOUNT_REQUIRED)
+                    else "Sync konnte nicht gestartet werden: ${e.message}",
+                )
             } finally {
                 _busy.value = false
             }
@@ -128,7 +131,7 @@ class SyncManager(
         conn?.close()
         prefs.edit { putString("code", code); putString("token", token) }
         _ui.value = SyncUi(code)
-        conn = client.Connection(scope, code, name(), token) { ev -> scope.launch { onEvent(ev) } }
+        conn = client.Connection(scope, code, name(), token, accountToken) { ev -> scope.launch { onEvent(ev) } }
         loop?.cancel()
         loop = scope.launch {
             while (isActive) {
@@ -295,6 +298,7 @@ class SyncManager(
             "not_found" -> "Diesen Sync gibt es nicht (mehr)"
             "full" -> "Der Sync ist voll"
             "left" -> "Du hast den Sync verlassen"
+            SyncClient.ACCOUNT_REQUIRED -> "Deine Anmeldung gilt nicht mehr. Melde dich neu an, um im Sync mitzuhören"
             else -> "Sync beendet"
         }
 

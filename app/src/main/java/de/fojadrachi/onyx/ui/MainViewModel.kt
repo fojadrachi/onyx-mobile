@@ -31,7 +31,7 @@ sealed interface Load<out T> {
 
 enum class Tab { HOME, SEARCH, LIBRARY, DOWNLOADS }
 
-enum class AccountMode { LOGIN, REGISTER, RESET }
+enum class AccountMode { LOGIN, REGISTER, RESET, DELETE }
 
 sealed interface Route {
     data class Collection(val id: String, val title: String) : Route
@@ -329,6 +329,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun accountReset(email: String) = accountTask {
         app.account.resetRequest(email)
         accountInfo = "Falls es ein Konto mit dieser E-Mail gibt, ist der Link unterwegs."
+    }
+
+    fun accountDelete(password: String) = accountTask {
+        app.account.delete(password)
+        closeAccount()
+        app.events.tryEmit("Dein Playtube-Konto ist gelöscht")
     }
 
     fun accountLogout() {

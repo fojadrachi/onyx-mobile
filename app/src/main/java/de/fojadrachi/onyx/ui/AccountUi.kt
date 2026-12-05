@@ -17,6 +17,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -44,10 +45,11 @@ fun AccountSheet(vm: MainViewModel) {
                     AccountMode.LOGIN -> "Playtube-Konto"
                     AccountMode.REGISTER -> "Konto erstellen"
                     AccountMode.RESET -> "Passwort vergessen"
+                    AccountMode.DELETE -> "Konto löschen"
                 },
                 color = Onyx.text, fontSize = 22.sp, fontWeight = FontWeight.Bold,
             )
-            Text(
+            if (vm.accountMode != AccountMode.DELETE) Text(
                 "Dasselbe Konto wie in Playtube PC, Onyx und im Web. Es ist unabhängig von deinem Google-Login.",
                 color = Onyx.textDim, fontSize = 14.sp,
             )
@@ -76,6 +78,21 @@ fun AccountSheet(vm: MainViewModel) {
                         vm.accountRegister(name, email, password, password2)
                     }
                     TextButton(onClick = { vm.accountMode = AccountMode.LOGIN }) { Text("Schon ein Konto? Anmelden", color = accent) }
+                }
+                AccountMode.DELETE -> {
+                    val user by vm.app.account.user.collectAsState()
+                    Text(
+                        "Löscht dein Konto „${user?.name.orEmpty()}“ mit allen Freundschaften und Anfragen sofort und endgültig. " +
+                            "Das gilt auch für Playtube PC, Onyx und das Web. Zur Bestätigung dein Passwort:",
+                        color = Onyx.text, fontSize = 14.sp,
+                    )
+                    Field(password, { password = it }, "Passwort", KeyboardType.Password, secret = true)
+                    Button(
+                        onClick = { vm.accountDelete(password) }, enabled = password.isNotEmpty() && !vm.accountBusy,
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Onyx.error, contentColor = Onyx.onAccent),
+                    ) { Text(if (vm.accountBusy) "Einen Moment …" else "Endgültig löschen") }
+                    TextButton(onClick = vm::closeAccount) { Text("Abbrechen", color = Onyx.textDim) }
                 }
                 AccountMode.RESET -> {
                     Field(email, { email = it }, "E-Mail deines Kontos", KeyboardType.Email)
