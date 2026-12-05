@@ -1,68 +1,61 @@
 package de.fojadrachi.onyx
 
-import android.app.Activity
-import android.content.ActivityNotFoundException
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.core.net.toUri
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import de.fojadrachi.onyx.data.Links
-import de.fojadrachi.onyx.data.Playlist
-import de.fojadrachi.onyx.data.Track
-import de.fojadrachi.onyx.ui.Actions
-import de.fojadrachi.onyx.ui.OnyxApp
+import androidx.core.content.ContextCompat
+import de.fojadrachi.onyx.auth.LoginActivity
+import de.fojadrachi.onyx.sync.SyncLogic
+import de.fojadrachi.onyx.ui.MainViewModel
+import de.fojadrachi.onyx.ui.OnyxRoot
 import de.fojadrachi.onyx.ui.OnyxTheme
-import de.fojadrachi.onyx.ui.OnyxViewModel
 
 class MainActivity : ComponentActivity() {
 
-    private val vm: OnyxViewModel by viewModels()
+    private val vm: MainViewModel by viewModels()
 
-    private val consentLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
-        vm.onConsentResult(r.resultCode == Activity.RESULT_OK, r.data)
+    private val login = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        if (r.resultCode == RESULT_OK) vm.onLoggedIn()
     }
 
-    private val actions = object : Actions {
-        override fun signIn() = vm.signIn()
-        override fun signOut() = vm.signOut()
-        override fun refresh() = vm.loadLibrary()
-        override fun open(p: Playlist) = vm.openPlaylist(p)
-        override fun openLikes() = vm.openLikes()
-        override fun close() = vm.closePlaylist()
-        override fun dismissError() = vm.dismissError()
-        override fun play(track: Track?, playlist: Playlist) = openInYouTubeMusic(track, playlist)
-    }
+    private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        (application as OnyxApplication).player.connect()
+        // Für die Wiedergabe-Benachrichtigung (ab Android 13 nötig)
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        handleIntent(intent)
         setContent {
-            val state by vm.state.collectAsStateWithLifecycle()
-            LaunchedEffect(state.consent) {
-                val pi = state.consent ?: return@LaunchedEffect
-                vm.consentLaunched()
-                consentLauncher.launch(IntentSenderRequest.Builder(pi.intentSender).build())
+            OnyxTheme(gold = vm.gold) {
+                OnyxRoot(vm, onLogin = { login.launch(Intent(this, LoginActivity::class.java)) }, onShare = ::share)
             }
-            OnyxTheme { OnyxApp(state, actions) }
         }
     }
 
-    /** Song oder ganze Playlist in der YouTube-Music-App öffnen (sonst im Browser). */
-    private fun openInYouTubeMusic(track: Track?, playlist: Playlist) {
-        val uri = Links.musicUrl(track?.videoId, playlist.id).toUri()
-        val intent = Intent(Intent.ACTION_VIEW, uri).setPackage(Links.YT_MUSIC_PACKAGE)
-        try {
-            startActivity(intent)
-        } catch (_: ActivityNotFoundException) {
-            startActivity(Intent(Intent.ACTION_VIEW, uri))
-        }
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
+    }
+
+    /** Einladungslinks (sync.fojadrachi.de/CODE, playtube://jam/CODE) treten dem Sync bei. */
+    private fun handleIntent(intent: Intent?) {
+        val data = intent?.dataString ?: return
+        SyncLogic.inviteLinkCode(data)?.let { vm.joinSync(it) }
+    }
+
+    private fun share(text: String) {
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+        startActivity(Intent.createChooser(send, null))
     }
 }

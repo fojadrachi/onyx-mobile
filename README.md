@@ -1,75 +1,94 @@
 # Playtube Onyx für Android
 
-Android-App (Kotlin, Jetpack Compose) im Onyx-Look. Sie meldet dich mit Google an und lädt über die
-**YouTube Data API v3** deine Playlists. Dazu gehören auch die Playlists, die du in YouTube Music angelegt hast,
-weil YouTube Music dieselben Playlists des Google-Kontos nutzt.
+Eigenständige Musik-App (Kotlin, Jetpack Compose, Media3) im Onyx-Look. Sie spielt YouTube Music
+mit einem eigenen Player ab, braucht also keine YouTube- oder YouTube-Music-App. Sie zeigt wie Onyx Desktop
+nur Musik und kann Songs herunterladen. Wie Playtube Mobile kann sie mit anderen gemeinsam im Sync hören.
 
 ## Download
 
 **[Playtube Onyx für Android (APK) herunterladen](https://github.com/fojadrachi/onyx-mobile/raw/main/download/playtube-onyx-android.apk)**
 
-Test-Build (Debug). Auf dem Handy öffnen, „Aus dieser Quelle installieren“ erlauben, installieren.
-SHA-1 dieses Builds für den Android-OAuth-Client: `BB:90:E6:75:57:A7:7D:42:C1:54:3D:42:14:B1:14:E8:3E:F0:85:BB`
+Version 2.0.0, Android 8 oder neuer. So installierst du sie:
+1. Die APK auf dem Handy öffnen.
+2. „Aus dieser Quelle installieren“ erlauben.
+3. Installieren.
+
+Die Version lässt sich über die vorige (1.0.0) installieren.
+
+SHA-256: `daa360537dee355c037ae365ef1088eb791c2cc8d90d0387f843a8309b1b9d6c`
 
 ## Funktionen
 
-- Google-Login über die Authorization API von Google Play Services (Scope `youtube.readonly`).
-  Die App merkt sich die Anmeldung, beim nächsten Start kommt das Token still.
-- Alle eigenen Playlists (alle Seiten), dazu „Videos, die ich mag“, Kanalname und Bild
-- Songs einer Playlist mit Cover und Künstler (aus „Künstler - Topic“ wird „Künstler“);
-  gelöschte und private Videos erscheinen ausgegraut
-- Tippen öffnet den Song oder die ganze Playlist in der YouTube-Music-App (sonst im Browser)
-- Ziehen zum Aktualisieren, Abmelden (die Freigabe wird bei Google widerrufen)
+- **Eigener Player** (ExoPlayer im Hintergrunddienst):
+  - Benachrichtigung mit Steuerung, Sperrbildschirm, Kopfhörer- und Bluetooth-Tasten
+  - Pause, wenn der Kopfhörer abgezogen wird
+  - Warteschlange zum Umsortieren, Zufall, Wiederholen
+  - Radio: Bei einem einzelnen Song kommen passende Songs nach, ebenso wenn die Warteschlange endet
+    (Autoplay, abschaltbar).
+  - Läuft eine Stream-Adresse ab, holt der Player eine neue und spielt an derselben Stelle weiter.
+- **Nur Musik** wie in Onyx Desktop:
+  - Podcasts, Folgen und Profile werden ausgefiltert.
+  - In der Suche bleiben nur Songs, offizielle Musikvideos und Alben, keine Uploads oder Ausschnitte.
+- **Startseite, Suche, Künstler, Alben, Playlists.** Wer angemeldet ist, sieht auch die Bibliothek:
+  Playlists, Lieblingssongs, Alben und Künstler.
+- **Downloads:**
+  - Einzelne Songs, ganze Alben oder Playlists lassen sich herunterladen, mit Fortschritt.
+  - Das Laden läuft im Hintergrund weiter und setzt nach Netzabbrüchen wieder ein.
+  - Heruntergeladene Songs spielen offline. Der Player nimmt automatisch die Datei statt des Streams.
+- **Sync** (wie Playtube Mobile und Onyx Desktop) über `sync.fojadrachi.de`:
+  - Einen Sync starten, per Code oder Link beitreten und den Einladungslink teilen.
+  - Ein Einladungslink lässt sich auch ins Suchfeld einfügen, oder man öffnet ihn direkt.
+  - Gemeinsame Warteschlange; Host-Rechte („Alle dürfen steuern“).
+  - Jedes Gerät spielt selbst ab und gleicht sich an den Server an (Toleranz 1 s, gleiche Regeln wie `src/sync.rs`).
+- **Login wie Onyx Desktop:**
+  - Ein Google-Anmeldefenster öffnet sich. Danach übernimmt die App still die Cookies von YouTube Music.
+  - Die Cookies liegen verschlüsselt (Android Keystore) nur auf dem Gerät.
+  - Es braucht kein Google-Cloud-Projekt, keine Client-ID und keinen API-Schlüssel.
+- Easter Egg „Goldenes Onyx“: Das Onyx-Logo fünfmal schnell antippen.
 
-**Grenze der offiziellen API:** Gespeicherte Alben und „Lieblingssongs“ (`LM`) aus YouTube Music
-liefert die Data API nicht. Die Playlist „Videos, die ich mag“ (`LL`) enthält aber auch die Songs mit
-Daumen hoch aus YouTube Music.
+Einen Discord-Status gibt es auf Android nicht. Dafür müsste die App sich mit deinem Discord-Konto als
+Client ausgeben, und das verstößt gegen Discords Regeln.
 
-## Google Cloud einrichten (einmalig)
+## Technik
 
-1. In der [Google Cloud Console](https://console.cloud.google.com/) ein Projekt anlegen oder wählen.
-2. **APIs & Dienste → Bibliothek → „YouTube Data API v3“ → Aktivieren.**
-3. **OAuth-Zustimmungsbildschirm** (Google Auth Platform) einrichten: Typ „Extern“, App-Name, E-Mail.
-   Bei **Datenzugriff** den Scope `https://www.googleapis.com/auth/youtube.readonly` hinzufügen.
-   Solange die App im Status „Testen“ ist: unter **Zielgruppe → Testnutzer** dein Google-Konto eintragen.
-4. **Clients → Client erstellen → Android**
-   - Paketname: `de.fojadrachi.onyx`
-   - SHA-1 des Signaturschlüssels. Für Debug-Builds:
-     ```bash
-     keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android
-     ```
-     oder im Projekt: `./gradlew signingReport`.
-     Für einen eigenen Release-Schlüssel (oder Google Play App Signing) dessen SHA-1 als weiteren
-     Android-Client eintragen.
+Die App spricht wie Onyx Desktop mit der internen API von YouTube Music:
+- Startseite, Suche, Seiten und Radio laufen über InnerTube `WEB_REMIX`.
+- Die Audio-Streams holt sie über die Player-Clients `ANDROID_VR`, `IOS` und `ANDROID`, in dieser Reihenfolge,
+  bis einer spielbar ist.
 
-Eine Client-ID gehört **nicht** in den Code: Google erkennt die App an Paketname und SHA-1.
-Fehlt der Eintrag oder stimmt der SHA-1 nicht, meldet die App „Fehler 10“.
+Ändert YouTube etwas, betrifft das Onyx Desktop und die App gleichermaßen.
 
 ## Bauen
 
 Voraussetzung: JDK 17 oder neuer und das Android-SDK (Android Studio bringt beides mit).
 
 ```bash
-./gradlew assembleDebug
+./gradlew assembleRelease
 ```
 
-Die APK liegt danach unter `app/build/outputs/apk/debug/app-debug.apk`. Tests:
+Die APK liegt danach unter `app/build/outputs/apk/release/app-release.apk` (mit dem Debug-Schlüssel signiert).
+Tests und Lint:
 
 ```bash
-./gradlew testDebugUnitTest
+./gradlew testDebugUnitTest lintDebug
 ```
+
+Die Tests prüfen:
+- die Auswertung an echten, gekürzten Antworten von YouTube Music (`app/src/test/resources/innertube`);
+- die Anfragen gegen einen lokalen Server (Client-Fallback, Login-Header, Stream-Cache);
+- die Sync-Regeln;
+- einen Start der Oberfläche in Robolectric.
 
 ## Aufbau
 
 ```
 app/src/main/java/de/fojadrachi/onyx/
-  MainActivity.kt        Compose-Einstieg, Google-Zustimmungsdialog, Öffnen in YouTube Music
-  auth/GoogleAuth.kt     Token holen, still erneuern, löschen, abmelden
-  data/YouTubeApi.kt     channels, playlists, playlistItems (mit Seiten, bei 401 neues Token)
-  data/Parser.kt         JSON → Modelle, Fehlergründe (accessNotConfigured, quotaExceeded …)
-  ui/OnyxViewModel.kt    Zustand und Abläufe
-  ui/Screens.kt          Login, Playlists, Playlist-Inhalt
-  ui/Theme.kt            Farben wie die Windows-App (ui/theme.slint)
+  OnyxApplication.kt     Einstellungen und gemeinsame Dienste
+  MainActivity.kt        Einstieg, Einladungslinks, Login-Start
+  auth/                  Google-Login im WebView, verschlüsselte Cookies
+  innertube/             YouTube-Music-API, Auswertung (nur Musik), Stream-Auswahl
+  player/                PlaybackService (Media3), PlayerConnection, Stream-Cache
+  download/              Download-Worker (WorkManager), Ablage der Dateien
+  sync/                  Sync-Protokoll, Abgleich-Regeln, Verbindung zum Server
+  ui/                    Compose-Oberfläche: Start, Suche, Bibliothek, Downloads, Player, Sync
 ```
-
-Kontingent: Jede Seite (50 Einträge) kostet 1 Einheit vom Tageskontingent (Standard 10 000).

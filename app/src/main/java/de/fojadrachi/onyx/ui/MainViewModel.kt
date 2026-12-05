@@ -1,0 +1,290 @@
+package de.fojadrachi.onyx.ui
+
+import android.app.Application
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import de.fojadrachi.onyx.OnyxApplication
+import de.fojadrachi.onyx.innertube.Album
+import de.fojadrachi.onyx.innertube.Artist
+import de.fojadrachi.onyx.innertube.MusicItem
+import de.fojadrachi.onyx.innertube.PlaylistRef
+import de.fojadrachi.onyx.innertube.Section
+import de.fojadrachi.onyx.innertube.Song
+import de.fojadrachi.onyx.sync.SyncLogic
+import de.fojadrachi.onyx.sync.SyncManager
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+
+/** Ladezustand einer Seite. */
+sealed interface Load<out T> {
+    data object Loading : Load<Nothing>
+    data class Error(val message: String) : Load<Nothing>
+    data class Ready<T>(val value: T) : Load<T>
+}
+
+enum class Tab { HOME, SEARCH, LIBRARY, DOWNLOADS }
+
+sealed interface Route {
+    data class Collection(val id: String, val title: String) : Route
+    data class ArtistPage(val id: String, val name: String) : Route
+}
+
+data class Library(
+    val playlists: List<PlaylistRef>,
+    val albums: List<Album>,
+    val artists: List<Artist>,
+)
+
+class MainViewModel(application: Application) : AndroidViewModel(application) {
+    val app = application as OnyxApplication
+    val player get() = app.player
+    val sync get() = app.sync
+
+    var tab by mutableStateOf(Tab.HOME)
+        private set
+    var stack by mutableStateOf<List<Route>>(emptyList())
+        private set
+    var playerOpen by mutableStateOf(false)
+    var syncOpen by mutableStateOf(false)
+    var settingsOpen by mutableStateOf(false)
+    var gold by mutableStateOf(app.settings.gold)
+        private set
+
+    var home by mutableStateOf<Load<List<Section>>>(Load.Loading)
+        private set
+    private var homeContinuation: String? = null
+    var library by mutableStateOf<Load<Library>>(Load.Loading)
+        private set
+    var query by mutableStateOf("")
+    var search by mutableStateOf<Load<List<Section>>?>(null)
+        private set
+    private var searchJob: Job? = null
+
+    init {
+        loadHome()
+        if (app.auth.loggedIn) loadLibrary()
+    }
+
+    val loggedIn: Boolean get() = app.auth.loggedIn
+
+    // ------------------------------------------------------------------ Navigation
+
+    fun select(t: Tab) {
+        if (t == tab) stack = emptyList()
+        tab = t
+        stack = emptyList()
+        if (t == Tab.LIBRARY && library is Load.Error) loadLibrary()
+    }
+
+    fun open(item: MusicItem) {
+        when (item) {
+            is Song -> play(listOf(item), 0, radio = true)
+            is Album -> push(Route.Collection(item.browseId, item.title))
+            is PlaylistRef -> push(Route.Collection(item.browseId, item.title))
+            is Artist -> push(Route.ArtistPage(item.browseId, item.title))
+        }
+    }
+
+    fun push(r: Route) {
+        stack = stack + r
+    }
+
+    /** Zurück: true, wenn etwas geschlossen wurde. */
+    fun back(): Boolean = when {
+        playerOpen -> { playerOpen = false; true }
+        stack.isNotEmpty() -> { stack = stack.dropLast(1); true }
+        tab != Tab.HOME -> { tab = Tab.HOME; true }
+        else -> false
+    }
+
+    // ------------------------------------------------------------------ Laden
+
+    fun loadHome() {
+        home = Load.Loading
+        viewModelScope.launch {
+            home = try {
+                var (sections, cont) = app.innerTube.home()
+                // Die erste Antwort enthält nur wenige Abschnitte; zwei Fortsetzungen nachladen
+                repeat(2) {
+                    val t = cont ?: return@repeat
+                    val (more, next) = app.innerTube.homeMore(t)
+                    sections = sections + more
+                    cont = next
+                }
+                homeContinuation = cont
+                Load.Ready(sections.filter { it.items.isNotEmpty() })
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Load.Error(message(e))
+            }
+        }
+    }
+
+    fun loadLibrary() {
+        if (!app.auth.loggedIn) return
+        library = Load.Loading
+        viewModelScope.launch {
+            library = try {
+                val pl = async { app.innerTube.libraryPlaylists() }
+                val al = async { runCatching { app.innerTube.libraryAlbums() }.getOrDefault(emptyList()) }
+                val ar = async { runCatching { app.innerTube.libraryArtists() }.getOrDefault(emptyList()) }
+                Load.Ready(Library(pl.await(), al.await(), ar.await()))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Load.Error(message(e))
+            }
+        }
+    }
+
+    fun submitSearch() {
+        val q = query.trim()
+        if (q.isEmpty()) return
+        // Sync-Einladungslink im Suchfeld: beitreten (wie Onyx Desktop)
+        SyncLogic.inviteLinkCode(q)?.let {
+            joinSync(it)
+            query = ""
+            return
+        }
+        searchJob?.cancel()
+        search = Load.Loading
+        searchJob = viewModelScope.launch {
+            search = try {
+                Load.Ready(app.innerTube.search(q).sections)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Load.Error(message(e))
+            }
+        }
+    }
+
+    fun onLoggedIn() {
+        app.events.tryEmit("Bei YouTube Music angemeldet")
+        loadHome()
+        loadLibrary()
+    }
+
+    fun logout() {
+        app.auth.clear()
+        library = Load.Loading
+        loadHome()
+        app.events.tryEmit("Abgemeldet")
+    }
+
+    // ------------------------------------------------------------------ Abspielen (im Sync über den Server)
+
+    fun play(songs: List<Song>, start: Int = 0, shuffle: Boolean = false, radio: Boolean = false) {
+        if (songs.isEmpty()) return
+        if (sync.active) {
+            sync.add(if (shuffle) songs.shuffled() else songs.drop(start))
+            return
+        }
+        player.play(songs, start, shuffle)
+        // Einzelner Song: Radio dazu (wie Onyx Desktop: Song aus der Suche = Song + Radio)
+        if (radio && songs.size == 1) {
+            viewModelScope.launch {
+                runCatching { app.innerTube.next(songs[0].id).songs.filter { it.id != songs[0].id }.take(49) }
+                    .onSuccess { if (player.state.value.current?.id == songs[0].id) player.enqueue(it) }
+            }
+        }
+    }
+
+    fun playNext(song: Song) {
+        if (sync.active) sync.add(listOf(song)) else {
+            player.playNext(song)
+            app.events.tryEmit("„${song.title}“ spielt als Nächstes")
+        }
+    }
+
+    fun enqueue(songs: List<Song>) {
+        if (sync.active) sync.add(songs) else {
+            player.enqueue(songs)
+            app.events.tryEmit(if (songs.size == 1) "„${songs[0].title}“ zur Warteschlange hinzugefügt" else "${songs.size} Songs zur Warteschlange hinzugefügt")
+        }
+    }
+
+    fun toggle() = if (sync.active) sync.toggle() else player.toggle()
+    fun next() = if (sync.active) sync.skip() else player.next()
+    fun previous() = if (sync.active) sync.previous() else player.previous()
+    fun seekTo(ms: Long) = if (sync.active) sync.seek(ms / 1000.0) else player.seekTo(ms)
+
+    /** Warteschlange: im Sync ist Platz 0 der laufende Song, der Rest die Sync-Warteschlange. */
+    fun queueJump(index: Int) {
+        if (!sync.active) return player.skipTo(index)
+        val q = sync.ui.value?.state?.queue ?: return
+        q.getOrNull(index - 1)?.let { sync.jump(it.id) }
+    }
+
+    fun queueRemove(index: Int) {
+        if (!sync.active) return player.remove(index)
+        if (index == 0) return sync.skip()
+        sync.ui.value?.state?.queue?.getOrNull(index - 1)?.let { sync.remove(it.id) }
+    }
+
+    fun queueMove(from: Int, to: Int) {
+        if (!sync.active) return player.move(from, to)
+        if (from == 0 || to == 0) return
+        sync.ui.value?.state?.queue?.getOrNull(from - 1)?.let { sync.move(it.id, to - 1) }
+    }
+
+    // ------------------------------------------------------------------ Downloads
+
+    fun download(songs: List<Song>) {
+        val missing = songs.filter { !app.downloads.store.has(it.id) }
+        app.downloads.enqueue(missing)
+        if (missing.isNotEmpty()) app.events.tryEmit(if (missing.size == 1) "„${missing[0].title}“ wird heruntergeladen" else "${missing.size} Songs werden heruntergeladen")
+    }
+
+    fun removeDownload(id: String) = app.downloads.remove(id)
+
+    // ------------------------------------------------------------------ Sync und Einstellungen
+
+    fun startSync() = sync.start()
+    fun joinSync(code: String) {
+        syncOpen = true
+        sync.join(code)
+    }
+
+    fun setSyncName(name: String) {
+        app.settings.syncName = name
+        sync.rename(app.settings.syncName)
+    }
+
+    fun setAutoplay(on: Boolean) {
+        app.settings.autoplay = on
+    }
+
+    /** Easter Egg „Goldenes Onyx“: Logo fünfmal schnell antippen. */
+    private var logoTaps = mutableListOf<Long>()
+    fun logoTapped() {
+        val now = System.currentTimeMillis()
+        if (logoTaps.isNotEmpty() && now - logoTaps.last() > 1500) logoTaps.clear()
+        logoTaps.add(now)
+        if (logoTaps.size >= 5) {
+            logoTaps.clear()
+            gold = !gold
+            app.settings.gold = gold
+            app.events.tryEmit(if (gold) "Goldenes Onyx ✨" else "Onyx ist wieder violett")
+        }
+    }
+
+    fun syncSongs(): List<Pair<Song, String>> {
+        val st = sync.ui.value?.state ?: return emptyList()
+        return (listOfNotNull(st.current) + st.queue).map { SyncManager.song(it) to it.byName }
+    }
+
+    companion object {
+        fun message(e: Exception): String = when (e) {
+            is java.net.UnknownHostException -> "Keine Internetverbindung"
+            is java.net.SocketTimeoutException -> "Zeitüberschreitung, bitte nochmal versuchen"
+            else -> e.message ?: e.javaClass.simpleName
+        }
+    }
+}

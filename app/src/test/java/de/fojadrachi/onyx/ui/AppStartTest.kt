@@ -1,0 +1,42 @@
+package de.fojadrachi.onyx.ui
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import de.fojadrachi.onyx.MainActivity
+import android.app.Application
+import android.content.ComponentName
+import androidx.test.core.app.ApplicationProvider
+import de.fojadrachi.onyx.player.PlaybackService
+import org.junit.Rule
+import org.junit.rules.ExternalResource
+import org.robolectric.Shadows.shadowOf
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** Startet die App in Robolectric (ohne Netz) und geht durch die Reiter. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class AppStartTest {
+    /** Robolectric kann die Media3-Session nicht binden: Dienst als nicht bindbar melden (App muss das aushalten). */
+    @get:Rule(order = 0) val noService = object : ExternalResource() {
+        override fun before() {
+            val app = ApplicationProvider.getApplicationContext<Application>()
+            shadowOf(app).declareComponentUnbindable(ComponentName(app, PlaybackService::class.java))
+        }
+    }
+
+    @get:Rule(order = 1) val rule = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun tabsRender() {
+        rule.onNodeWithText("Bibliothek").performClick()
+        rule.onNodeWithText("Mit Google anmelden").assertIsDisplayed()
+        rule.onNodeWithText("Downloads").performClick()
+        rule.onNodeWithText("Noch nichts heruntergeladen", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Suche").performClick()
+    }
+}
