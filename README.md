@@ -13,9 +13,11 @@ Version 2.1.0, Android 8 oder neuer. So installierst du sie:
 2. „Aus dieser Quelle installieren“ erlauben.
 3. Installieren.
 
-Die Version lässt sich über die vorigen installieren.
+Die Version lässt sich über die vorigen installieren. SHA-256: `e0ba6170d03737ef09f9e167535510fe63f1b21bcce62ee4de0b77f4b1f9fbd3`
 
-SHA-256: `e0ba6170d03737ef09f9e167535510fe63f1b21bcce62ee4de0b77f4b1f9fbd3`
+**[App Bundle für Google Play (AAB)](https://github.com/fojadrachi/onyx-mobile/raw/main/download/playtube-onyx-android.aab)**:
+das gleiche Programm, mit dem Upload-Schlüssel signiert, zum Hochladen in der Play Console.
+SHA-256: `783366e2441731b2e146171afaf29d93d3518443a3cd20b9e99645f5eb307735`
 
 ## Funktionen
 
@@ -80,7 +82,18 @@ Voraussetzung: JDK 17 oder neuer und das Android-SDK (Android Studio bringt beid
 ./gradlew assembleRelease
 ```
 
-Die APK liegt danach unter `app/build/outputs/apk/release/app-release.apk` (mit dem Debug-Schlüssel signiert).
+Die APK liegt danach unter `app/build/outputs/apk/release/app-release.apk`.
+
+Für Google Play gibt es das App Bundle:
+
+```bash
+./gradlew bundleRelease
+```
+
+Es liegt danach unter `app/build/outputs/bundle/release/app-release.aab`. Signiert wird mit dem Upload-Schlüssel
+aus `signing/keystore.properties` (Datei `storeFile`, `storePassword`, `keyAlias`, `keyPassword`). Der Ordner
+`signing/` ist absichtlich nicht im Repo. Fehlt er, signiert der Build mit dem Debug-Schlüssel. Das reicht zum
+Ausprobieren, Google Play nimmt so ein Paket aber nicht an.
 Tests und Lint:
 
 ```bash

@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -16,14 +18,27 @@ android {
         versionName = "2.1.0"
     }
 
+    // Upload-Schlüssel für Google Play: liegt nur lokal (signing/keystore.properties, nicht im Repo).
+    // Fehlt er, wird mit dem Debug-Schlüssel signiert (reicht zum Ausprobieren, nicht für den Play Store).
+    val uploadProps = rootProject.file("signing/keystore.properties")
+    if (uploadProps.exists()) {
+        val p = Properties().apply { uploadProps.inputStream().use { load(it) } }
+        signingConfigs {
+            create("upload") {
+                storeFile = rootProject.file("signing/" + p.getProperty("storeFile"))
+                storePassword = p.getProperty("storePassword")
+                keyAlias = p.getProperty("keyAlias")
+                keyPassword = p.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Zum Testen mit dem Debug-Schlüssel signiert. Für die Veröffentlichung eigenen Schlüssel eintragen
-            // und dessen SHA-1 zusätzlich in der Google Cloud Console hinterlegen.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("upload") ?: signingConfigs.getByName("debug")
         }
     }
 
