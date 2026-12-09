@@ -1,6 +1,16 @@
 package de.fojadrachi.onyx.ui
 
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import android.content.Intent
+import android.net.Uri
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -59,5 +69,36 @@ class AppStartTest {
         rule.runOnUiThread { ViewModelProvider(rule.activity)[MainViewModel::class.java].joinSync("ABC234") }
         rule.onNodeWithText("um dem Sync beizutreten", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Benutzername oder E-Mail").assertIsDisplayed()
+    }
+
+    /** Anmeldefelder sind fürs automatische Ausfüllen markiert (Passwortmanager, geteilt mit sync.fojadrachi.de). */
+    @Test
+    fun loginFieldsSupportAutofill() {
+        rule.onNodeWithContentDescription("Sync").performClick()
+        rule.onNodeWithText("Mit Playtube-Konto anmelden").performClick()
+        fun field(label: String) = rule.onNode(hasText(label) and hasSetTextAction())
+        fun type(t: ContentType) = SemanticsMatcher.expectValue(SemanticsProperties.ContentType, t)
+        field("Benutzername oder E-Mail").assert(type(LoginIdContent))
+        field("Passwort").assert(type(ContentType.Password))
+        rule.onNodeWithText("Noch kein Konto? Konto erstellen").performClick()
+        field("Benutzername (3–20 Zeichen)").assert(type(ContentType.NewUsername))
+        field("E-Mail").assert(type(ContentType.EmailAddress))
+        field("Passwort wiederholen").assert(type(ContentType.NewPassword))
+    }
+
+    /** App Links: nur Einladungen (/CODE) öffnen die App, /konto und andere Seiten bleiben im Browser. */
+    @Test
+    fun onlyInviteLinksOpenTheApp() {
+        val pm = rule.activity.packageManager
+        fun target(url: String) = pm.queryIntentActivities(
+            Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE), 0,
+        ).firstOrNull { it.activityInfo.packageName == rule.activity.packageName }?.activityInfo?.name
+        val main = MainActivity::class.java.name
+        assertEquals(main, target("https://sync.fojadrachi.de/ABC234"))
+        assertEquals(main, target("https://jam.fojadrachi.de/ABC234/"))
+        assertNull(target("https://sync.fojadrachi.de/konto"))
+        assertNull(target("https://sync.fojadrachi.de/reset"))
+        assertNull(target("https://sync.fojadrachi.de/"))
+        assertNull(target("https://sync.fojadrachi.de/.well-known/assetlinks.json"))
     }
 }

@@ -28,14 +28,17 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Sync-Einladungen -->
-            <intent-filter android:autoVerify="false">
+            <!-- Sync-Einladungen (App Links, geprüft über /.well-known/assetlinks.json).
+                 Nur /CODE mit genau 6 Zeichen: /konto, /reset usw. bleiben im Browser. -->
+            <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" />
                 <data android:host="sync.fojadrachi.de" />
                 <data android:host="jam.fojadrachi.de" />
+                <data android:pathPattern="/......" />
+                <data android:pathPattern="/....../" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

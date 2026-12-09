@@ -14,8 +14,8 @@ android {
         applicationId = "de.fojadrachi.onyx"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "2.1.1"
+        versionCode = 5
+        versionName = "2.1.2"
     }
 
     // Upload-Schlüssel für Google Play: liegt nur lokal (signing/keystore.properties, nicht im Repo).

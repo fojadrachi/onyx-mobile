@@ -8,16 +8,16 @@ nur Musik und kann Songs herunterladen. Wie Playtube Mobile kann sie mit anderen
 
 **[Playtube Onyx für Android (APK) herunterladen](https://github.com/fojadrachi/onyx-mobile/raw/main/download/playtube-onyx-android.apk)**
 
-Version 2.1.1, Android 8 oder neuer. So installierst du sie:
+Version 2.1.2, Android 8 oder neuer. So installierst du sie:
 1. Die APK auf dem Handy öffnen.
 2. „Aus dieser Quelle installieren“ erlauben.
 3. Installieren.
 
-Die Version lässt sich über die vorigen installieren. SHA-256: `93dd6869d83fe264c7d73bef51babb70ed1baaf0ea7c2666d529cc1027bb686e`
+Die Version lässt sich über die vorigen installieren. SHA-256: `d4d6e5c1e5ce9292ff5e29dd0fdbf8288d728f4b68889c6abe205287300a48bb`
 
 **[App Bundle für Google Play (AAB)](https://github.com/fojadrachi/onyx-mobile/raw/main/download/playtube-onyx-android.aab)**:
 das gleiche Programm, mit dem Upload-Schlüssel signiert, zum Hochladen in der Play Console.
-SHA-256: `e19d36b88e76c53362f648a43bbb00d3089a19f89482f86f794f3da2e1ce633c`
+SHA-256: `fc19d60aaa1cea578aaf0ed8cadd295654ee3ec3f18906ca096cc2008b6c1148`
 
 ## Funktionen
 
@@ -42,6 +42,10 @@ SHA-256: `e19d36b88e76c53362f648a43bbb00d3089a19f89482f86f794f3da2e1ce633c`
     Beim Starten und beim Mithören schickt die App das Konto-Token mit. Ohne gültiges Konto lässt der Server sie nicht rein.
   - Das Konto lässt sich in der App löschen („Konto löschen“, mit Passwort) oder im Browser unter
     `https://sync.fojadrachi.de/konto`.
+  - Die Anmeldefelder unterstützen automatisches Ausfüllen (Google Passwortmanager und andere).
+    Über `assetlinks.json` auf sync.fojadrachi.de teilt Android die Anmeldedaten zwischen App und Website.
+  - Einladungslinks (`https://sync.fojadrachi.de/CODE`, auch `jam.fojadrachi.de`) öffnen direkt die App
+    (verifizierte App Links). Andere Seiten wie `/konto` bleiben im Browser.
     In der App kannst du dich anmelden, ein Konto erstellen oder das Passwort zurücksetzen.
     Im Sync erscheint dein Kontoname.
   - Ohne Konto öffnet „Sync“ (und jeder Einladungslink) zuerst die Anmeldung.
@@ -108,7 +112,7 @@ Die Tests prüfen:
 - die Anfragen gegen einen lokalen Server: Client-Reihenfolge, Wechsel bei 403, Login-Header, Stream-Cache;
 - das Playtube-Konto gegen einen lokalen Server: Anmelden, Fehlermeldungen, Abmelden, Prüfung über den WebSocket;
 - die Sync-Regeln und die Sync-Verbindung (Konto-Token im hello, `account_required`);
-- einen Start der Oberfläche in Robolectric, auch dass der Sync ohne Konto zur Anmeldung führt.
+- einen Start der Oberfläche in Robolectric: Sync ohne Konto führt zur Anmeldung, Autofill-Markierungen, welche Links die App öffnen.
 
 ## Aufbau
 

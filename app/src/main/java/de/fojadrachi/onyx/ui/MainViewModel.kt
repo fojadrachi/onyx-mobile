@@ -316,13 +316,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun accountLogin(login: String, password: String) = accountTask {
+    /** [saved] kommt nach erfolgreicher Anmeldung, bevor das Fenster zugeht (Autofill: Passwort speichern). */
+    fun accountLogin(login: String, password: String, saved: () -> Unit = {}) = accountTask {
         app.account.login(login, password)
+        saved()
         signedIn()
     }
 
-    fun accountRegister(name: String, email: String, password: String, password2: String) = accountTask {
+    fun accountRegister(name: String, email: String, password: String, password2: String, saved: () -> Unit = {}) = accountTask {
         app.account.register(name, email, password, password2)
+        saved()
         signedIn()
     }
 
