@@ -43,7 +43,7 @@ SHA-256: `5a7f9f7c4f758ef59f741133cddfb4ab204e0dffd0038cadbe972672db3a481d`
   - Heruntergeladene Songs spielen offline. Der Player nimmt automatisch die Datei statt des Streams.
 - **PC steuern** (ab 2.3.0, wie Spotify Connect): Über „Geräte“ (oben oder im Player) Onyx am PC im selben
   WLAN wählen. Der Player steuert dann den PC und zeigt Titel, Cover, Fortschritt und Lautstärke des PCs.
-  - Am PC in Onyx (ab 1.2.0) unter Einstellungen › Handy-Steuerung einschalten.
+  - Am PC in Onyx (ab 1.1.10) unter Einstellungen › Handy-Steuerung einschalten.
   - Nur mit demselben Playtube-Konto: Die App holt sich beim Sync-Server ein Einmal-Ticket
     (`/api/account/lan-ticket`), der PC lässt es dort prüfen. Das Konto-Token verlässt das Handy nicht.
   - Der PC wird per UDP-Broadcast gefunden (Port 47822), sonst die IP-Adresse eintippen. Steuerung über TCP-Port 47821.
