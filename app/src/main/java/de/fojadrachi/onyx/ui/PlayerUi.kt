@@ -203,7 +203,7 @@ fun FullPlayer(vm: MainViewModel, info: ListInfo) {
                     )
                 }
             }
-            Spacer(Modifier.height(36.dp))
+            Spacer(Modifier.height(72.dp))
         }
     }
 }
