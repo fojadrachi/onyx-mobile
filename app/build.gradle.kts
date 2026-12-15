@@ -15,7 +15,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = 6
-        versionName = "2.1.3"
+        versionName = "2.2.0"
         // Discord-Anwendung "Playtube Onyx" (gleiche wie Onyx Desktop; die ID ist öffentlich).
         val discordAppId = "1575196643744030811"
         buildConfigField("long", "DISCORD_APPLICATION_ID", "${discordAppId}L")
