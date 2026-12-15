@@ -8,16 +8,16 @@ nur Musik und kann Songs herunterladen. Wie Playtube Mobile kann sie mit anderen
 
 **[Playtube Onyx für Android (APK) herunterladen](https://github.com/fojadrachi/onyx-mobile/raw/main/download/playtube-onyx-android.apk)**
 
-Version 2.2.0, Android 8 oder neuer. So installierst du sie:
+Version 2.3.0, Android 8 oder neuer. So installierst du sie:
 1. Die APK auf dem Handy öffnen.
 2. „Aus dieser Quelle installieren“ erlauben.
 3. Installieren.
 
-Die Version lässt sich über die vorigen installieren. SHA-256: `0c6e3a53e517118f75928d2258ea0104a2824421858f049a223f51ca42466209`
+Die Version lässt sich über die vorigen installieren. SHA-256: `b5ddd322e69a1f34b1db3e64226cc839ca7ab06937102b808306b2447021cc4e`
 
 **[App Bundle für Google Play (AAB)](https://github.com/fojadrachi/onyx-mobile/raw/main/download/playtube-onyx-android.aab)**:
 das gleiche Programm, mit dem Upload-Schlüssel signiert, zum Hochladen in der Play Console.
-SHA-256: `9947499889bde9dbd76b6effb25611bd59faa5939227a64957b978a906a9209b`
+SHA-256: `5a7f9f7c4f758ef59f741133cddfb4ab204e0dffd0038cadbe972672db3a481d`
 
 ## Funktionen
 
@@ -41,6 +41,12 @@ SHA-256: `9947499889bde9dbd76b6effb25611bd59faa5939227a64957b978a906a9209b`
   - Ganze Playlists merkt sich die App (ab 2.2.0): neue Songs darin lädt sie beim Start und alle 6 Stunden
     automatisch nach.
   - Heruntergeladene Songs spielen offline. Der Player nimmt automatisch die Datei statt des Streams.
+- **PC steuern** (ab 2.3.0, wie Spotify Connect): Über „Geräte“ (oben oder im Player) Onyx am PC im selben
+  WLAN wählen. Der Player steuert dann den PC und zeigt Titel, Cover, Fortschritt und Lautstärke des PCs.
+  - Am PC in Onyx (ab 1.2.0) unter Einstellungen › Handy-Steuerung einschalten.
+  - Nur mit demselben Playtube-Konto: Die App holt sich beim Sync-Server ein Einmal-Ticket
+    (`/api/account/lan-ticket`), der PC lässt es dort prüfen. Das Konto-Token verlässt das Handy nicht.
+  - Der PC wird per UDP-Broadcast gefunden (Port 47822), sonst die IP-Adresse eintippen. Steuerung über TCP-Port 47821.
 - **Sync** (wie Playtube Mobile und Onyx Desktop) über `sync.fojadrachi.de`:
   - **Nur mit Playtube-Konto.** Dasselbe Konto wie in Playtube PC und Onyx Desktop. Auch der Server prüft das:
     Beim Starten und beim Mithören schickt die App das Konto-Token mit. Ohne gültiges Konto lässt der Server sie nicht rein.
