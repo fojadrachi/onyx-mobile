@@ -12,13 +12,20 @@ import de.fojadrachi.onyx.account.Account
 import de.fojadrachi.onyx.account.AccountApi
 import de.fojadrachi.onyx.account.PrefsAccountStorage
 import de.fojadrachi.onyx.auth.AuthStore
+import de.fojadrachi.onyx.diag.Diag
+import de.fojadrachi.onyx.discord.DiscordPresence
+import de.fojadrachi.onyx.discord.PresencePlan
 import de.fojadrachi.onyx.download.Downloads
 import de.fojadrachi.onyx.innertube.InnerTube
 import de.fojadrachi.onyx.player.PlayerConnection
 import de.fojadrachi.onyx.player.StreamCache
 import de.fojadrachi.onyx.sync.SyncClient
 import de.fojadrachi.onyx.sync.SyncManager
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableSharedFlow
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
@@ -55,6 +62,7 @@ class OnyxApplication : Application(), ImageLoaderFactory, Configuration.Provide
 
     override fun onCreate() {
         super.onCreate()
+        Diag.init(this)
         http = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
@@ -76,6 +84,25 @@ class OnyxApplication : Application(), ImageLoaderFactory, Configuration.Provide
         account.onRenamed = { sync.rename(it) }
         sync.restore()
         account.verify()
+        // Fehlerdaten: kurz nach dem Start (dann steht ein Absturz vom letzten Mal im Log)
+        scope.launch {
+            delay(30_000)
+            withContext(Dispatchers.IO) { Diag.sendIfDue(this@OnyxApplication, http, account.token) }
+        }
+        // Discord-Status: bei jeder Änderung und alle 5 s (Spulen ändert den Zustand nicht)
+        DiscordPresence.current = ::presence
+        scope.launch { player.state.collect { DiscordPresence.update(presence()) } }
+        scope.launch {
+            while (true) {
+                delay(5_000)
+                DiscordPresence.update(presence())
+            }
+        }
+    }
+
+    private fun presence(): PresencePlan? {
+        val st = player.state.value
+        return PresencePlan.from(st.current, st.playing, player.positionMs, player.durationMs, System.currentTimeMillis())
     }
 
     /** WorkManager startet bei Bedarf mit dieser Konfiguration (nicht über den Startup-Provider). */

@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -58,7 +59,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.app.Activity
+import androidx.compose.ui.platform.LocalContext
 import de.fojadrachi.onyx.BuildConfig
+import de.fojadrachi.onyx.diag.Diag
+import de.fojadrachi.onyx.discord.DiscordPresence
 import de.fojadrachi.onyx.sync.SyncLogic
 
 @Composable
@@ -124,6 +129,7 @@ fun OnyxRoot(vm: MainViewModel, onLogin: () -> Unit, onShare: (String) -> Unit) 
         if (vm.syncOpen) SyncSheet(vm, onShare)
         if (vm.settingsOpen) SettingsSheet(vm, onLogin)
         if (vm.accountOpen) AccountSheet(vm)
+        if (vm.diagAsk) DiagQuestion(vm)
     }
 }
 
@@ -263,6 +269,34 @@ fun SettingsSheet(vm: MainViewModel, onLogin: () -> Unit) {
                 Switch(autoplay, onCheckedChange = { autoplay = it; vm.setAutoplay(it) }, colors = SwitchDefaults.colors(checkedTrackColor = accent))
             }
 
+            var diag by remember { mutableStateOf(Diag.isEnabled(vm.app)) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Fehlerdaten senden", color = Onyx.text)
+                    Text("Fehlermeldungen an den Playtube-Server, damit Fehler behoben werden. Ohne Cookies, Passwörter und Songtitel; angemeldet mit Playtube-Konto auch dein Kontoname. 30 Tage gespeichert.", color = Onyx.textDim, fontSize = 13.sp)
+                    TextButton(onClick = { vm.sendDiagNow() }) { Text("Jetzt senden", color = accent) }
+                }
+                Switch(diag, onCheckedChange = { diag = it; Diag.setEnabled(vm.app, it) }, colors = SwitchDefaults.colors(checkedTrackColor = accent))
+            }
+
+            val activity = LocalContext.current as? Activity
+            var discord by remember { mutableStateOf(DiscordPresence.isEnabled(vm.app)) }
+            var linked by remember { mutableStateOf(DiscordPresence.isLinked(vm.app)) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Discord-Status", color = Onyx.text)
+                    Text("Zeigt in Discord, was du hörst. Geht an die Discord-App auf diesem Handy (installiert und angemeldet). Klappt das nicht: Discord-Konto verknüpfen.", color = Onyx.textDim, fontSize = 13.sp)
+                    if (discord && activity != null) {
+                        if (linked) TextButton(onClick = { DiscordPresence.unlink(vm.app); linked = false }) { Text("Discord-Verknüpfung lösen", color = accent) }
+                        else TextButton(onClick = { DiscordPresence.link(activity) }) { Text("Discord-Konto verknüpfen", color = accent) }
+                    }
+                }
+                Switch(discord, onCheckedChange = { on ->
+                    discord = on
+                    activity?.let { DiscordPresence.setEnabled(it, on) }
+                }, colors = SwitchDefaults.colors(checkedTrackColor = accent))
+            }
+
             val count = vm.app.downloads.store.items.collectAsState().value.size
             Text("Downloads: $count Songs, ${formatBytes(vm.app.downloads.store.totalBytes())}", color = Onyx.textDim, fontSize = 13.sp)
             Text("Playtube Onyx ${BuildConfig.VERSION_NAME} · nicht verbunden mit Google oder YouTube", color = Onyx.textFaint, fontSize = 12.sp)
@@ -278,4 +312,28 @@ private fun AccountRow(vm: MainViewModel) {
         TextButton(onClick = { vm.accountLogout() }) { Text("Abmelden", color = accent, fontSize = 13.sp) }
         TextButton(onClick = { vm.openAccount(AccountMode.DELETE, afterSync = true) }) { Text("Konto löschen", color = Onyx.error, fontSize = 13.sp) }
     }
+}
+
+/** Frage beim ersten Start (wie Onyx Desktop): vorher wird nichts gesendet. */
+@Composable
+private fun DiagQuestion(vm: MainViewModel) {
+    AlertDialog(
+        onDismissRequest = {},
+        containerColor = Onyx.panel,
+        title = { Text("Fehlerdaten senden?", color = Onyx.text) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Onyx kann Fehlermeldungen an den Playtube-Server schicken, damit Abstürze und Fehler schneller behoben werden.", color = Onyx.text)
+                Text(
+                    "Gesendet werden: Fehlermeldungen, App-Version, Android-Version, Gerätemodell und eine zufällige Installations-Nummer. " +
+                        "Bist du mit einem Playtube-Konto angemeldet, auch dein Kontoname.\n" +
+                        "Nicht gesendet: Cookies, Passwörter, E-Mail-Adressen, Songtitel, Video-IDs.\n" +
+                        "Berichte werden nach 30 Tagen gelöscht. Ändern kannst du es jederzeit in den Einstellungen.",
+                    color = Onyx.textDim, fontSize = 13.sp,
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = { vm.answerDiag(true) }) { Text("Senden erlauben", color = accent) } },
+        dismissButton = { TextButton(onClick = { vm.answerDiag(false) }) { Text("Nicht senden", color = Onyx.textDim) } },
+    )
 }

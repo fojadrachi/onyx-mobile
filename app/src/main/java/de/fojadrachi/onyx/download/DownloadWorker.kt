@@ -49,6 +49,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             File(store.dir, "${song.id}.part").delete()
             throw e
         } catch (e: Exception) {
+            de.fojadrachi.onyx.diag.Diag.line("Download ${song.id} fehlgeschlagen (Versuch $runAttemptCount): ${e.javaClass.simpleName}: ${e.message}")
             if (runAttemptCount < 2) Result.retry()
             else Result.failure(workDataOf(KEY_ERROR to (e.message ?: e.javaClass.simpleName)))
         }

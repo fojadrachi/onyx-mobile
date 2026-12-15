@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import de.fojadrachi.onyx.OnyxApplication
 import de.fojadrachi.onyx.account.AccountApi
 import de.fojadrachi.onyx.account.AccountException
+import de.fojadrachi.onyx.diag.Diag
 import de.fojadrachi.onyx.innertube.Album
 import de.fojadrachi.onyx.innertube.Artist
 import de.fojadrachi.onyx.innertube.MusicItem
@@ -18,6 +19,8 @@ import de.fojadrachi.onyx.innertube.Song
 import de.fojadrachi.onyx.sync.SyncLogic
 import de.fojadrachi.onyx.sync.SyncManager
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
@@ -70,6 +73,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var pendingJoin: String? = null
     private var reopenSync = false
     var gold by mutableStateOf(app.settings.gold)
+    /** Frage beim ersten Start: Fehlerdaten senden? */
+    var diagAsk by mutableStateOf(!Diag.asked(app))
         private set
 
     var home by mutableStateOf<Load<List<Section>>>(Load.Loading)
@@ -360,6 +365,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         app.settings.autoplay = on
     }
 
+    fun answerDiag(allow: Boolean) {
+        Diag.setEnabled(app, allow)
+        Diag.line("Fehlerdaten senden: ${if (allow) "erlaubt" else "abgelehnt"}")
+        diagAsk = false
+        if (allow) viewModelScope.launch { withContext(Dispatchers.IO) { Diag.send(app, app.http, app.account.token, manual = false) } }
+    }
+
+    fun sendDiagNow() {
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) { Diag.send(app, app.http, app.account.token, manual = true) }
+            app.events.tryEmit(if (ok == true) "Fehlerdaten gesendet – danke!" else "Senden fehlgeschlagen")
+        }
+    }
+
     /** Easter Egg „Goldenes Onyx“: Logo fünfmal schnell antippen. */
     private var logoTaps = mutableListOf<Long>()
     fun logoTapped() {
@@ -380,10 +399,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     companion object {
-        fun message(e: Exception): String = when (e) {
-            is java.net.UnknownHostException -> "Keine Internetverbindung"
-            is java.net.SocketTimeoutException -> "Zeitüberschreitung, bitte nochmal versuchen"
-            else -> e.message ?: e.javaClass.simpleName
+        fun message(e: Exception): String {
+            Diag.line("Laden fehlgeschlagen: ${e.javaClass.simpleName}: ${e.message}")
+            return when (e) {
+                is java.net.UnknownHostException -> "Keine Internetverbindung"
+                is java.net.SocketTimeoutException -> "Zeitüberschreitung, bitte nochmal versuchen"
+                else -> e.message ?: e.javaClass.simpleName
+            }
         }
     }
 }

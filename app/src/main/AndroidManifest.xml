@@ -9,6 +9,13 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Das Discord-SDK bringt Sprach-Berechtigungen mit; Onyx nutzt nur die Rich Presence. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" tools:node="remove" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" tools:node="remove" />
+    <uses-permission android:name="android.permission.BLUETOOTH" tools:node="remove" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" tools:node="remove" />
+
     <application
         android:name=".OnyxApplication"
         android:allowBackup="false"
@@ -75,5 +82,18 @@
                 android:value="androidx.startup"
                 tools:node="remove" />
         </provider>
+        <!-- Rückweg der Discord-Kontoverknüpfung (OAuth): discord-<Application-ID>:/authorize/callback -->
+        <activity
+            android:name="com.discord.socialsdk.AuthenticationActivity"
+            android:exported="true"
+            tools:node="merge">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="discord-${discordAppId}" />
+            </intent-filter>
+        </activity>
+        <service android:name="com.discord.socialsdk.ForegroundService" tools:node="remove" />
     </application>
 </manifest>

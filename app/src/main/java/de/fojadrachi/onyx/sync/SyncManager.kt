@@ -92,6 +92,7 @@ class SyncManager(
                     if (!st.playing) send(JSONObject().put("t", "pause"))
                 }
             } catch (e: Exception) {
+                de.fojadrachi.onyx.diag.Diag.line("Sync starten fehlgeschlagen: ${e.message}")
                 events.tryEmit(
                     if (e.message == SyncClient.ACCOUNT_REQUIRED) endedText(SyncClient.ACCOUNT_REQUIRED)
                     else "Sync konnte nicht gestartet werden: ${e.message}",
@@ -120,6 +121,7 @@ class SyncManager(
                 if (active) leave()
                 connect(code, null)
             } catch (e: Exception) {
+                de.fojadrachi.onyx.diag.Diag.line("Sync nicht erreichbar: ${e.message}")
                 events.tryEmit("Sync nicht erreichbar: ${e.message}")
             } finally {
                 _busy.value = false
@@ -156,7 +158,10 @@ class SyncManager(
                 events.tryEmit(endedText(ev.reason))
                 finish()
             }
-            is SyncEvent.Error -> events.tryEmit("Sync: ${errorText(ev.error)}")
+            is SyncEvent.Error -> {
+                de.fojadrachi.onyx.diag.Diag.line("Sync-Fehler: ${ev.error}")
+                events.tryEmit("Sync: ${errorText(ev.error)}")
+            }
         }
     }
 

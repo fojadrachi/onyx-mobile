@@ -62,8 +62,24 @@ SHA-256: `fc19d60aaa1cea578aaf0ed8cadd295654ee3ec3f18906ca096cc2008b6c1148`
   - Es braucht kein Google-Cloud-Projekt, keine Client-ID und keinen API-Schlüssel.
 - Easter Egg „Goldenes Onyx“: Das Onyx-Logo fünfmal schnell antippen.
 
-Einen Discord-Status gibt es auf Android nicht. Dafür müsste die App sich mit deinem Discord-Konto als
-Client ausgeben, und das verstößt gegen Discords Regeln.
+- **Discord-Status** (ab 2.1.3) über das offizielle Discord Social SDK, Anwendung „Playtube Onyx“:
+  - Ohne Anmeldung geht der Status an die Discord-App auf dem Handy (installiert und angemeldet).
+  - Klappt das nicht, lässt sich in den Einstellungen das Discord-Konto verknüpfen
+    (OAuth, nur die Berechtigung für den Status).
+  - Abschaltbar in den Einstellungen.
+- **Fehlerdaten** (ab 2.1.3): Beim ersten Start fragt die App, ob sie Fehlermeldungen an den Sync-Server
+  schicken darf (`POST /api/diag`, App `onyx-android`). Vorher wird nichts gesendet.
+  - Gesendet werden Fehlermeldungen, App- und Android-Version, Gerätemodell und eine zufällige
+    Installations-Nummer, angemeldet auch das Playtube-Konto.
+  - Nicht gesendet werden Cookies, Passwörter, E-Mail-Adressen, Songtitel und Video-IDs.
+  - Berichte werden nach 30 Tagen gelöscht.
+  - Abschaltbar in den Einstellungen, dort auch „Jetzt senden“.
+
+## Discord-SDK
+
+Das Discord Social SDK darf nicht ins Repo. Zum Bauen `discord_partner_sdk.aar` aus dem SDK-Download
+(`lib/release/`) nach `libs/discord_partner_sdk.aar` legen. Getestet mit SDK 1.11.
+Der Status läuft über die Discord-Anwendung 1575196643744030811 („Playtube Onyx“, wie Onyx Desktop).
 
 ## Technik
 

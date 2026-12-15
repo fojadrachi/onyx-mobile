@@ -12,6 +12,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.core.content.ContextCompat
 import de.fojadrachi.onyx.auth.LoginActivity
+import de.fojadrachi.onyx.discord.DiscordPresence
 import de.fojadrachi.onyx.sync.SyncLogic
 import de.fojadrachi.onyx.ui.MainViewModel
 import de.fojadrachi.onyx.ui.OnyxRoot
@@ -31,6 +32,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         (application as OnyxApplication).player.connect()
+        // Discord-Status über die Discord-App auf dem Handy (Social SDK); ohne SDK/Discord bleibt er aus
+        DiscordPresence.init(this)
         // Für die Wiedergabe-Benachrichtigung (ab Android 13 nötig)
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED

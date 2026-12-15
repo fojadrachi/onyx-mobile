@@ -86,6 +86,7 @@ class PlaybackService : MediaSessionService() {
             val tries = retries[id] ?: 0
             val http = (error.cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode
             Log.w(TAG, "Fehler bei $id (HTTP $http): ${error.message}")
+            de.fojadrachi.onyx.diag.Diag.line("Player: Fehler bei $id (HTTP $http, Versuch $tries): ${error.errorCodeName} ${error.message}")
             // Abgelaufene oder abgelehnte Adresse: neu holen (bei 403 über den nächsten Player-Client) und an
             // derselben Stelle weiterspielen (wie Onyx Desktop)
             val rejected = http == 403 || http == 410
@@ -129,6 +130,7 @@ class PlaybackService : MediaSessionService() {
                 player.addMediaItems(next.map { MediaItems.from(it) })
             } catch (e: Exception) {
                 Log.w(TAG, "Radio: ${e.message}")
+                de.fojadrachi.onyx.diag.Diag.line("Radio fehlgeschlagen: ${e.message}")
             } finally {
                 radioLoading = false
             }
