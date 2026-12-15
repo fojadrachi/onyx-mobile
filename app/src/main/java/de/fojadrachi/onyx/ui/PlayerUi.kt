@@ -37,6 +37,9 @@ import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -122,7 +125,7 @@ fun FullPlayer(vm: MainViewModel, info: ListInfo) {
     var dragging by remember { mutableStateOf(false) }
     var dragValue by remember { mutableFloatStateOf(0f) }
 
-    Column(Modifier.fillMaxSize().background(Onyx.bg).statusBarsPadding()) {
+    Column(Modifier.fillMaxSize().background(Onyx.bg).statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { vm.playerOpen = false }) { Icon(Icons.Filled.KeyboardArrowDown, "Schließen", tint = Onyx.text) }
             Text(
@@ -156,6 +159,14 @@ fun FullPlayer(vm: MainViewModel, info: ListInfo) {
                 Column(Modifier.weight(1f)) {
                     Text(song.title, color = Onyx.text, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(song.artist, color = Onyx.textDim, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                val isLiked = song.id in vm.liked
+                IconButton(onClick = { vm.toggleLike(song) }) {
+                    Icon(
+                        if (isLiked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                        if (isLiked) "Aus Lieblingssongs entfernen" else "Zu Lieblingssongs hinzufügen",
+                        tint = if (isLiked) accent else Onyx.text,
+                    )
                 }
                 val done = info.downloaded.containsKey(song.id)
                 IconButton(onClick = { if (done) vm.removeDownload(song.id) else vm.download(listOf(song)) }) {
@@ -192,7 +203,7 @@ fun FullPlayer(vm: MainViewModel, info: ListInfo) {
                     )
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(36.dp))
         }
     }
 }

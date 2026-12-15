@@ -344,7 +344,7 @@ fun CollectionScreen(vm: MainViewModel, route: Route.Collection, info: ListInfo)
                                 // Alle Songs (auch noch nicht geladene Seiten) herunterladen
                                 scope.launch {
                                     val all = if (c.continuation != null) runCatching { vm.app.innerTube.collectionAll(route.id).songs }.getOrDefault(c.songs) else c.songs
-                                    vm.download(all)
+                                    vm.downloadPlaylist(route.id, all)
                                 }
                             }) {
                                 Icon(if (allDone) Icons.Filled.DownloadDone else Icons.Filled.Download, "Alle herunterladen", tint = if (allDone) accent else Onyx.text)

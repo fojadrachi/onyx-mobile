@@ -89,6 +89,15 @@ class OnyxApplication : Application(), ImageLoaderFactory, Configuration.Provide
             delay(30_000)
             withContext(Dispatchers.IO) { Diag.sendIfDue(this@OnyxApplication, http, account.token) }
         }
+        // Heruntergeladene Playlists: neue Songs nachladen (beim Start und alle 6 Stunden)
+        if (downloads.followed.isNotEmpty()) {
+            de.fojadrachi.onyx.download.PlaylistSyncWorker.schedule(androidx.work.WorkManager.getInstance(this))
+            scope.launch {
+                delay(15_000)
+                val added = de.fojadrachi.onyx.download.PlaylistSyncWorker.sync(this@OnyxApplication)
+                if (added > 0) events.tryEmit(if (added == 1) "1 neuer Song aus deinen Playlists wird heruntergeladen" else "$added neue Songs aus deinen Playlists werden heruntergeladen")
+            }
+        }
         // Discord-Status: bei jeder Änderung und alle 5 s (Spulen ändert den Zustand nicht)
         DiscordPresence.current = ::presence
         scope.launch { player.state.collect { DiscordPresence.update(presence()) } }

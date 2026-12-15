@@ -73,6 +73,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var pendingJoin: String? = null
     private var reopenSync = false
     var gold by mutableStateOf(app.settings.gold)
+    /** IDs der Lieblingssongs (Herz im Player), geladen nach der Anmeldung. */
+    var liked by mutableStateOf<Set<String>>(emptySet())
     /** Frage beim ersten Start: Fehlerdaten senden? */
     var diagAsk by mutableStateOf(!Diag.asked(app))
         private set
@@ -89,7 +91,39 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         loadHome()
-        if (app.auth.loggedIn) loadLibrary()
+        if (app.auth.loggedIn) {
+            loadLibrary()
+            loadLiked()
+        }
+    }
+
+    private fun loadLiked() {
+        viewModelScope.launch {
+            runCatching { app.innerTube.likedIds() }
+                .onSuccess { liked = it }
+                .onFailure { Diag.line("Lieblingssongs laden fehlgeschlagen: ${it.message}") }
+        }
+    }
+
+    /** Herz: Song zu den Lieblingssongs hinzufügen oder daraus entfernen. */
+    fun toggleLike(song: Song) {
+        if (!loggedIn) {
+            app.events.tryEmit("Für Lieblingssongs zuerst bei YouTube Music anmelden (Einstellungen)")
+            return
+        }
+        val on = song.id !in liked
+        liked = if (on) liked + song.id else liked - song.id
+        viewModelScope.launch {
+            try {
+                app.innerTube.like(song.id, on)
+                app.events.tryEmit(if (on) "Zu Lieblingssongs hinzugefügt" else "Aus Lieblingssongs entfernt")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                liked = if (on) liked - song.id else liked + song.id
+                app.events.tryEmit("Lieblingssongs: ${message(e)}")
+            }
+        }
     }
 
     val loggedIn: Boolean get() = app.auth.loggedIn
@@ -191,10 +225,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         app.events.tryEmit("Bei YouTube Music angemeldet")
         loadHome()
         loadLibrary()
+        loadLiked()
     }
 
     fun logout() {
         app.auth.clear()
+        liked = emptySet()
         library = Load.Loading
         loadHome()
         app.events.tryEmit("Abgemeldet")
@@ -265,6 +301,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun removeDownload(id: String) = app.downloads.remove(id)
+
+    /** Ganze Playlist herunterladen und merken: neue Songs darin kommen später automatisch dazu. */
+    fun downloadPlaylist(id: String, songs: List<Song>) {
+        download(songs)
+        // Alben ändern sich nicht, nur Playlists merken
+        if (!id.startsWith("MPREb")) app.downloads.follow(id)
+    }
 
     // ------------------------------------------------------------------ Sync und Einstellungen
 

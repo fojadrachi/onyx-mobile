@@ -23,6 +23,19 @@ sealed interface DownloadState {
 class Downloads(context: Context) {
     val store = DownloadStore(File(context.filesDir, "downloads"))
     private val work = WorkManager.getInstance(context)
+    private val prefs = context.getSharedPreferences("onyx_downloads", Context.MODE_PRIVATE)
+
+    /** Heruntergeladene Playlists: neue Songs darin lädt [PlaylistSyncWorker] automatisch nach. */
+    val followed: Set<String> get() = prefs.getStringSet(KEY_FOLLOWED, emptySet()).orEmpty()
+
+    fun follow(playlistId: String) {
+        prefs.edit().putStringSet(KEY_FOLLOWED, followed + playlistId).apply()
+        PlaylistSyncWorker.schedule(work)
+    }
+
+    fun unfollow(playlistId: String) {
+        prefs.edit().putStringSet(KEY_FOLLOWED, followed - playlistId).apply()
+    }
 
     /** Laufende, wartende und fehlgeschlagene Downloads je Song. */
     val active: Flow<Map<String, DownloadState>> = work.getWorkInfosByTagFlow(TAG).map { infos ->
@@ -63,5 +76,6 @@ class Downloads(context: Context) {
     companion object {
         private const val TAG = "download"
         private const val ID_TAG = "song:"
+        private const val KEY_FOLLOWED = "followed_playlists"
     }
 }

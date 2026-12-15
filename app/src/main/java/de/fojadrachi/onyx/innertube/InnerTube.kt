@@ -130,6 +130,14 @@ class InnerTube(
 
     suspend fun library(browseId: String): List<Section> = MusicParser.sections(music("browse", JSONObject().put("browseId", browseId)))
 
+    /** Song zu „Lieblingssongs“ hinzufügen bzw. entfernen (Daumen hoch in YouTube Music). */
+    suspend fun like(videoId: String, liked: Boolean) {
+        music(if (liked) "like/like" else "like/removelike", JSONObject().put("target", JSONObject().put("videoId", videoId)))
+    }
+
+    /** IDs aller Lieblingssongs (Playlist LM). */
+    suspend fun likedIds(): Set<String> = collectionAll("LM", limit = 5000).songs.map { it.id }.toSet()
+
     suspend fun libraryPlaylists() = library("FEmusic_liked_playlists").flatMap { it.items }.filterIsInstance<PlaylistRef>()
     suspend fun libraryAlbums() = library("FEmusic_liked_albums").flatMap { it.items }.filterIsInstance<Album>()
     suspend fun libraryArtists() = library("FEmusic_library_corpus_track_artists").flatMap { it.items }.filterIsInstance<Artist>()
