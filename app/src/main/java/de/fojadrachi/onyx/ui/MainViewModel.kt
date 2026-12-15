@@ -57,6 +57,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     var stack by mutableStateOf<List<Route>>(emptyList())
         private set
     var playerOpen by mutableStateOf(false)
+    /** Geräteauswahl (dieses Handy oder Onyx am PC) */
+    var devicesOpen by mutableStateOf(false)
     var syncOpen by mutableStateOf(false)
     var settingsOpen by mutableStateOf(false)
 
@@ -269,6 +271,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun toggle() = if (sync.active) sync.toggle() else player.toggle()
+
+    /** Vor dem Wechsel auf den PC: Musik auf dem Handy anhalten (wie bei Spotify). */
+    fun pausePhone() = player.pause()
     fun next() = if (sync.active) sync.skip() else player.next()
     fun previous() = if (sync.active) sync.previous() else player.previous()
     fun seekTo(ms: Long) = if (sync.active) sync.seek(ms / 1000.0) else player.seekTo(ms)

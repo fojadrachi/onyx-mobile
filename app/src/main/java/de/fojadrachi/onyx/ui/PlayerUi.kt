@@ -24,6 +24,7 @@ import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
+import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -132,6 +133,7 @@ fun FullPlayer(vm: MainViewModel, info: ListInfo) {
                 if (syncUi != null) "Sync ${syncUi?.code?.let { de.fojadrachi.onyx.sync.SyncLogic.prettyCode(it) }}" else "Wird gespielt",
                 color = Onyx.textDim, fontSize = 13.sp, modifier = Modifier.weight(1f),
             )
+            IconButton(onClick = { vm.devicesOpen = true }) { Icon(Icons.Filled.Devices, "Geräte (PC steuern)", tint = Onyx.text) }
             IconButton(onClick = { vm.syncOpen = true }) { Icon(Icons.Filled.Groups, "Sync", tint = if (syncUi != null) accent else Onyx.text) }
             IconButton(onClick = { showQueue = !showQueue }) {
                 Icon(if (showQueue) Icons.Filled.KeyboardArrowUp else Icons.AutoMirrored.Filled.QueueMusic, "Warteschlange", tint = if (showQueue) accent else Onyx.text)

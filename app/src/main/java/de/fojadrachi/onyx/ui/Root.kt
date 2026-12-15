@@ -19,6 +19,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Computer
+import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LibraryMusic
@@ -69,6 +71,11 @@ import de.fojadrachi.onyx.sync.SyncLogic
 @Composable
 fun HeaderButtons(vm: MainViewModel) {
     val syncUi by vm.sync.ui.collectAsState()
+    val pcDevice by vm.app.pc.selected.collectAsState()
+    // Geräte: dieses Handy oder Onyx am PC steuern (wie bei Spotify)
+    IconButton(onClick = { vm.devicesOpen = true }) {
+        Icon(if (pcDevice != null) Icons.Filled.Computer else Icons.Filled.Devices, "Geräte", tint = if (pcDevice != null) accent else Onyx.text)
+    }
     IconButton(onClick = { vm.syncOpen = true }) { Icon(Icons.Filled.Groups, "Sync", tint = if (syncUi != null) accent else Onyx.text) }
     IconButton(onClick = { vm.settingsOpen = true }) { Icon(Icons.Filled.Settings, "Einstellungen", tint = Onyx.text) }
 }
@@ -89,7 +96,9 @@ fun OnyxRoot(vm: MainViewModel, onLogin: () -> Unit, onShare: (String) -> Unit) 
             snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
                 Column {
-                    MiniPlayer(vm)
+                    val pcDevice by vm.app.pc.selected.collectAsState()
+                    val pcState by vm.app.pc.state.collectAsState()
+                    pcDevice?.let { PcMiniPlayer(vm, it, pcState) } ?: MiniPlayer(vm)
                     NavigationBar(containerColor = Onyx.panel) {
                         val colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = Onyx.onAccent, indicatorColor = accent,
@@ -124,8 +133,11 @@ fun OnyxRoot(vm: MainViewModel, onLogin: () -> Unit, onShare: (String) -> Unit) 
             }
         }
         AnimatedVisibility(vm.playerOpen, enter = slideInVertically { it }, exit = slideOutVertically { it }) {
-            FullPlayer(vm, info)
+            val pcDevice by vm.app.pc.selected.collectAsState()
+            val pcState by vm.app.pc.state.collectAsState()
+            pcDevice?.let { PcFullPlayer(vm, it, pcState) } ?: FullPlayer(vm, info)
         }
+        if (vm.devicesOpen) DevicesSheet(vm)
         if (vm.syncOpen) SyncSheet(vm, onShare)
         if (vm.settingsOpen) SettingsSheet(vm, onLogin)
         if (vm.accountOpen) AccountSheet(vm)

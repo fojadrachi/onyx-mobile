@@ -59,6 +59,8 @@ class OnyxApplication : Application(), ImageLoaderFactory, Configuration.Provide
     lateinit var player: PlayerConnection
     lateinit var sync: SyncManager
     lateinit var account: Account
+    /** Onyx am PC im WLAN steuern (Geräteauswahl im Player) */
+    lateinit var pc: de.fojadrachi.onyx.pc.PcRemote
 
     override fun onCreate() {
         super.onCreate()
@@ -75,6 +77,9 @@ class OnyxApplication : Application(), ImageLoaderFactory, Configuration.Provide
         downloads = Downloads(this)
         player = PlayerConnection(this, downloads.store)
         account = Account(AccountApi(http), PrefsAccountStorage(this), scope)
+        pc = de.fojadrachi.onyx.pc.PcRemote(scope, events) {
+            account.token?.let { AccountApi(http).call("POST", "/api/account/lan-ticket", it, null).getString("ticket") }
+        }
         // Sync nur mit Playtube-Konto; der Name im Sync ist der Kontoname
         sync = SyncManager(this, scope, SyncClient(http), player, { account.user.value?.name ?: "Android" }, events) { account.token }
         account.onSignedOut = { message ->
