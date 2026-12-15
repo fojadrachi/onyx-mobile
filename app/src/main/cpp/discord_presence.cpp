@@ -71,6 +71,8 @@ void callBridge(const char* method, const std::string& arg) {
 void sendPlan(const Plan& plan) {
     discordpp::Activity activity;
     activity.SetType(discordpp::ActivityTypes::Listening);
+    // Ohne Namen zeigt Discord auf dem Handy "Hört Game zu" (Standard: Name des "Spiels").
+    activity.SetName("Playtube Onyx Mobile");
     // Statuszeile "Hoert <Titel> zu" statt des Namens der Discord-Anwendung.
     activity.SetStatusDisplayType(discordpp::StatusDisplayTypes::Details);
     activity.SetDetails(textOrNone(plan.details));
