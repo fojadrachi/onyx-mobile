@@ -8,16 +8,16 @@ nur Musik und kann Songs herunterladen. Wie Playtube Mobile kann sie mit anderen
 
 **[Playtube Onyx für Android (APK) herunterladen](https://github.com/fojadrachi/onyx-mobile/raw/main/download/playtube-onyx-android.apk)**
 
-Version 2.1.2, Android 8 oder neuer. So installierst du sie:
+Version 2.2.0, Android 8 oder neuer. So installierst du sie:
 1. Die APK auf dem Handy öffnen.
 2. „Aus dieser Quelle installieren“ erlauben.
 3. Installieren.
 
-Die Version lässt sich über die vorigen installieren. SHA-256: `d4d6e5c1e5ce9292ff5e29dd0fdbf8288d728f4b68889c6abe205287300a48bb`
+Die Version lässt sich über die vorigen installieren. SHA-256: `0c6e3a53e517118f75928d2258ea0104a2824421858f049a223f51ca42466209`
 
 **[App Bundle für Google Play (AAB)](https://github.com/fojadrachi/onyx-mobile/raw/main/download/playtube-onyx-android.aab)**:
 das gleiche Programm, mit dem Upload-Schlüssel signiert, zum Hochladen in der Play Console.
-SHA-256: `fc19d60aaa1cea578aaf0ed8cadd295654ee3ec3f18906ca096cc2008b6c1148`
+SHA-256: `9947499889bde9dbd76b6effb25611bd59faa5939227a64957b978a906a9209b`
 
 ## Funktionen
 
@@ -33,9 +33,13 @@ SHA-256: `fc19d60aaa1cea578aaf0ed8cadd295654ee3ec3f18906ca096cc2008b6c1148`
   - In der Suche bleiben nur Songs, offizielle Musikvideos und Alben, keine Uploads oder Ausschnitte.
 - **Startseite, Suche, Künstler, Alben, Playlists.** Wer angemeldet ist, sieht auch die Bibliothek:
   Playlists, Lieblingssongs, Alben und Künstler.
+- **Lieblingssongs:** Herz im Player fügt den Song zu den Lieblingssongs von YouTube Music hinzu oder entfernt ihn
+  (ab 2.2.0, braucht die YouTube-Music-Anmeldung).
 - **Downloads:**
   - Einzelne Songs, ganze Alben oder Playlists lassen sich herunterladen, mit Fortschritt.
   - Das Laden läuft im Hintergrund weiter und setzt nach Netzabbrüchen wieder ein.
+  - Ganze Playlists merkt sich die App (ab 2.2.0): neue Songs darin lädt sie beim Start und alle 6 Stunden
+    automatisch nach.
   - Heruntergeladene Songs spielen offline. Der Player nimmt automatisch die Datei statt des Streams.
 - **Sync** (wie Playtube Mobile und Onyx Desktop) über `sync.fojadrachi.de`:
   - **Nur mit Playtube-Konto.** Dasselbe Konto wie in Playtube PC und Onyx Desktop. Auch der Server prüft das:
