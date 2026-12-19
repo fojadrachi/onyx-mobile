@@ -43,6 +43,7 @@ class PlaylistSyncWorker(context: Context, params: WorkerParameters) : Coroutine
                     app.downloads.enqueue(missing)
                     added += missing.size
                 } catch (e: Exception) {
+                    if (DownloadWorker.classify(e) == DownloadWorker.Failure.Offline) continue // kein Netz: kein Fehler
                     Diag.line("Playlist-Abgleich $id fehlgeschlagen: ${e.javaClass.simpleName}: ${e.message}")
                 }
             }

@@ -49,9 +49,20 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             File(store.dir, "${song.id}.part").delete()
             throw e
         } catch (e: Exception) {
-            de.fojadrachi.onyx.diag.Diag.line("Download ${song.id} fehlgeschlagen (Versuch $runAttemptCount): ${e.javaClass.simpleName}: ${e.message}")
-            if (runAttemptCount < 2) Result.retry()
-            else Result.failure(workDataOf(KEY_ERROR to (e.message ?: e.javaClass.simpleName)))
+            when (val kind = classify(e)) {
+                // Kein Netz: später nochmal (WorkManager wartet auf Verbindung), kein Fehler fürs Log
+                Failure.Offline -> Result.retry()
+                // Altersgrenze, Premium, Anmeldung: wird auch beim nächsten Versuch nicht gehen
+                is Failure.Permanent -> {
+                    de.fojadrachi.onyx.diag.Diag.line("Download ${song.id} nicht möglich: ${e.message}")
+                    Result.failure(workDataOf(KEY_ERROR to kind.text))
+                }
+                Failure.Other -> {
+                    de.fojadrachi.onyx.diag.Diag.line("Download ${song.id} fehlgeschlagen (Versuch $runAttemptCount): ${e.javaClass.simpleName}: ${e.message}")
+                    if (runAttemptCount < 2) Result.retry()
+                    else Result.failure(workDataOf(KEY_ERROR to (e.message ?: e.javaClass.simpleName)))
+                }
+            }
         }
     }
 
@@ -98,7 +109,28 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         }
     }
 
+    sealed interface Failure {
+        data object Offline : Failure
+        data class Permanent(val text: String) : Failure
+        data object Other : Failure
+    }
+
     companion object {
+        /** Fehler einordnen: kein Netz, dauerhaft (nicht nochmal versuchen) oder sonstiger. */
+        fun classify(e: Throwable): Failure {
+            if (e is java.net.UnknownHostException || e is java.net.ConnectException || e is java.net.SocketTimeoutException) return Failure.Offline
+            val msg = e.message.orEmpty()
+            val low = msg.lowercase()
+            return when {
+                "unable to resolve host" in low || "failed to connect" in low -> Failure.Offline
+                "unangemessen" in low || "inappropriate" in low || "age-restricted" in low || "confirm your age" in low ->
+                    Failure.Permanent("Altersbeschränkt – YouTube gibt den Song ohne Altersnachweis nicht frei")
+                "premium" in low -> Failure.Permanent("Nur mit YouTube Music Premium verfügbar")
+                "melde dich an" in low || "sign in" in low -> Failure.Permanent("YouTube verlangt eine Anmeldung – in den Einstellungen mit Google anmelden")
+                else -> Failure.Other
+            }
+        }
+
         const val KEY_PROGRESS = "progress"
         const val KEY_ERROR = "error"
         private const val CHUNK = 1L shl 20

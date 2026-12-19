@@ -8,16 +8,16 @@ nur Musik und kann Songs herunterladen. Wie Playtube Mobile kann sie mit anderen
 
 **[Playtube Onyx für Android (APK) herunterladen](https://github.com/fojadrachi/onyx-mobile/raw/main/download/playtube-onyx-android.apk)**
 
-Version 2.3.0, Android 8 oder neuer. So installierst du sie:
+Version 2.3.1, Android 8 oder neuer. So installierst du sie:
 1. Die APK auf dem Handy öffnen.
 2. „Aus dieser Quelle installieren“ erlauben.
 3. Installieren.
 
-Die Version lässt sich über die vorigen installieren. SHA-256: `b5ddd322e69a1f34b1db3e64226cc839ca7ab06937102b808306b2447021cc4e`
+Die Version lässt sich über die vorigen installieren. SHA-256: `f5f5ec7b6fb14ef62f0a8f730b7a75851cdcb1b794939d0962bb4492531e6e7f`
 
 **[App Bundle für Google Play (AAB)](https://github.com/fojadrachi/onyx-mobile/raw/main/download/playtube-onyx-android.aab)**:
 das gleiche Programm, mit dem Upload-Schlüssel signiert, zum Hochladen in der Play Console.
-SHA-256: `5a7f9f7c4f758ef59f741133cddfb4ab204e0dffd0038cadbe972672db3a481d`
+SHA-256: `23a9607b578728370e0ffa4b32d7567033a4b668fa50b3fe069236ca67ae5cbc`
 
 ## Funktionen
 
@@ -40,6 +40,8 @@ SHA-256: `5a7f9f7c4f758ef59f741133cddfb4ab204e0dffd0038cadbe972672db3a481d`
   - Das Laden läuft im Hintergrund weiter und setzt nach Netzabbrüchen wieder ein.
   - Ganze Playlists merkt sich die App (ab 2.2.0): neue Songs darin lädt sie beim Start und alle 6 Stunden
     automatisch nach.
+  - Songs mit Altersgrenze, nur für Premium oder mit Anmeldepflicht versucht die App nicht immer wieder
+    (ab 2.3.1), sie zeigt den Grund in den Downloads. Ohne Netz wartet ein Download einfach, bis es wieder da ist.
   - Heruntergeladene Songs spielen offline. Der Player nimmt automatisch die Datei statt des Streams.
 - **PC steuern** (ab 2.3.0, wie Spotify Connect): Über „Geräte“ (oben oder im Player) Onyx am PC im selben
   WLAN wählen. Der Player steuert dann den PC und zeigt Titel, Cover, Fortschritt und Lautstärke des PCs.

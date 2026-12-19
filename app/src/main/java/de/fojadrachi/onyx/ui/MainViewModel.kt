@@ -415,7 +415,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun answerDiag(allow: Boolean) {
         Diag.setEnabled(app, allow)
-        Diag.line("Fehlerdaten senden: ${if (allow) "erlaubt" else "abgelehnt"}")
+        // ohne das Wort „Fehler“, sonst zählt der Bericht die Zeile als Fehler
+        Diag.line("Diagnose senden: ${if (allow) "erlaubt" else "abgelehnt"}")
         diagAsk = false
         if (allow) viewModelScope.launch { withContext(Dispatchers.IO) { Diag.send(app, app.http, app.account.token, manual = false) } }
     }
